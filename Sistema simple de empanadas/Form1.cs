@@ -1,18 +1,99 @@
 using Microsoft.Data.Sqlite;
 using System.Data;
+using System.Drawing;
 using System.Globalization;
 
 namespace Sistema_simple_de_empanadas
 {
     public partial class Form1 : Form
     {
+        private const string ColId = "Id";
+        private const string ColNombre = "Nombre";
+        private const string ColCategoria = "Categoria";
+        private const string ColPrecio = "Precio";
+        private const string ColStock = "Stock";
+        private const string ColCarritoProducto = "Producto";
+        private const string ColCarritoCantidad = "Cantidad";
+        private const string ColCarritoSubtotal = "Subtotal";
+        private const string ColBotonAgregar = "btnAgregarCol";
+        private const string ColBotonQuitar = "btnEliminarCol";
+
         private int idProductoSeleccionado = 0;
 
         public Form1()
         {
             InitializeComponent();
+            MinimumSize = new Size(1024, 640);
+            EstilosUI.AplicarEstilos(this);
+            ConfigurarColumnasGrids();
             CargarProductos();
             ActualizarInterfazCategorias();
+            ActualizarTotal();
+        }
+
+        private void tabControl1_DrawItem(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+            TabControl tab = (TabControl)sender;
+            bool seleccionada = (e.State & DrawItemState.Selected) != 0;
+            using (Brush fondo = new SolidBrush(seleccionada ? EstilosUI.Tarjeta : EstilosUI.Fondo))
+            {
+                e.Graphics.FillRectangle(fondo, e.Bounds);
+            }
+            using (Brush acento = new SolidBrush(seleccionada ? EstilosUI.Azul : EstilosUI.Borde))
+            {
+                e.Graphics.FillRectangle(acento, e.Bounds.X, e.Bounds.Bottom - 3, e.Bounds.Width, 3);
+            }
+            using (Font fuente = EstilosUI.Fuente(10F, seleccionada ? FontStyle.Bold : FontStyle.Regular))
+            {
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    tab.TabPages[e.Index].Text,
+                    fuente,
+                    e.Bounds,
+                    seleccionada ? EstilosUI.Azul : EstilosUI.TextoSecundario,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+        }
+
+        private void btnTodos_Click(object sender, EventArgs e)
+        {
+            txtBuscar.Clear();
+            lstFiltroCategorias.SelectedIndex = 0;
+        }
+
+        private void btnLimpiarBusqueda_Click(object sender, EventArgs e)
+        {
+            txtBuscar.Clear();
+            txtBuscar.Focus();
+        }
+
+        private void txtBuscar_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                txtBuscar.SelectAll();
+            }
+        }
+
+        private void btnVaciarCarrito_Click(object sender, EventArgs e)
+        {
+            if (dgvCarrito.Rows.Count == 0)
+            {
+                MessageBox.Show("El carrito ya está vacío.", "Carrito vacío", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            DialogResult respuesta = MessageBox.Show(
+                $"¿Seguro que quieres vaciar el carrito? Se quitarán {dgvCarrito.Rows.Count} producto(s).",
+                "Confirmar vaciado",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (respuesta != DialogResult.Yes) return;
+
+            dgvCarrito.Rows.Clear();
+            ActualizarTotal();
         }
 
         private void btnGuardar_Click(object sender, EventArgs e)
@@ -60,36 +141,52 @@ namespace Sistema_simple_de_empanadas
 
         private void dgvProductos_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-            if (dgvProductos.Columns[e.ColumnIndex].Name != "btnAgregarCol") return;
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvProductos.Rows.Count) return;
+            if (dgvProductos.Columns[e.ColumnIndex].Name != ColBotonAgregar) return;
 
-            var filaProducto = dgvProductos.Rows[e.RowIndex];
-            if (filaProducto.Cells["Nombre"].Value == null || filaProducto.Cells["Precio"].Value == null) return;
+            AgregarProductoAlCarrito(dgvProductos.Rows[e.RowIndex]);
+        }
 
-            string nombreSeleccionado = filaProducto.Cells["Nombre"].Value.ToString() ?? string.Empty;
-            if (!TryConvertirDecimal(filaProducto.Cells["Precio"].Value, out decimal precioUnitario)) return;
+        private static object? ValorCeldaPorPropiedad(DataGridViewRow fila, string propiedad)
+        {
+            foreach (DataGridViewCell celda in fila.Cells)
+            {
+                if (celda.OwningColumn?.DataPropertyName == propiedad) return celda.Value;
+            }
+            return null;
+        }
+
+        private void AgregarProductoAlCarrito(DataGridViewRow filaProducto)
+        {
+            object? valorNombre = ValorCeldaPorPropiedad(filaProducto, ColNombre);
+            object? valorPrecio = ValorCeldaPorPropiedad(filaProducto, ColPrecio);
+            if (valorNombre == null || valorPrecio == null) return;
+
+            string nombreSeleccionado = valorNombre.ToString() ?? string.Empty;
+            if (!TryConvertirDecimal(valorPrecio, out decimal precioUnitario)) return;
 
             bool existe = false;
             foreach (DataGridViewRow fila in dgvCarrito.Rows)
             {
-                if (fila.IsNewRow || fila.Cells[0].Value == null || fila.Cells[2].Value == null) continue;
-                if (fila.Cells[0].Value.ToString() == nombreSeleccionado)
-                {
-                    int cantidadActual = Convert.ToInt32(fila.Cells[2].Value, CultureInfo.InvariantCulture);
-                    int nuevaCantidad = cantidadActual + 1;
-                    fila.Cells[2].Value = nuevaCantidad;
-                    fila.Cells[1].Value = precioUnitario * nuevaCantidad;
-                    existe = true;
-                    break;
-                }
+                if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null || fila.Cells[ColCarritoCantidad].Value == null) continue;
+                if (fila.Cells[ColCarritoProducto].Value.ToString() != nombreSeleccionado) continue;
+
+                int cantidadActual = Convert.ToInt32(fila.Cells[ColCarritoCantidad].Value, CultureInfo.InvariantCulture);
+                int nuevaCantidad = cantidadActual + 1;
+                fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
+                fila.Cells[ColPrecio].Value = precioUnitario;
+                fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
+                existe = true;
+                break;
             }
 
-            if (!existe) dgvCarrito.Rows.Add(nombreSeleccionado, precioUnitario, 1);
+            if (!existe) dgvCarrito.Rows.Add(nombreSeleccionado, precioUnitario, 1, precioUnitario);
             ActualizarTotal();
         }
 
         private void Form1_Load(object sender, EventArgs e)
         {
+            MinimumSize = new Size(1024, 640);
         }
 
         private void btnCobrar_Click(object sender, EventArgs e)
@@ -124,10 +221,8 @@ namespace Sistema_simple_de_empanadas
                             string sqlDetalle = "INSERT INTO DetalleVenta (VentaId, Producto, PrecioCobrado, Cantidad) VALUES (@idVenta, @prod, @prec, @cant)";
                             foreach (DataGridViewRow fila in dgvCarrito.Rows)
                             {
-                                if (fila.IsNewRow || fila.Cells[0].Value == null) continue;
-                                if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal precioFila) ||
-                                    !int.TryParse(Convert.ToString(fila.Cells[2].Value, CultureInfo.InvariantCulture), out int cantidad) ||
-                                    cantidad <= 0)
+                                if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null) continue;
+                                if (!TryObtenerFilaCarrito(fila, out _, out int cantidad, out decimal subtotalFila))
                                 {
                                     throw new InvalidOperationException("Datos del carrito inválidos.");
                                 }
@@ -135,15 +230,15 @@ namespace Sistema_simple_de_empanadas
                                 using (var cmdDetalle = new SqliteCommand(sqlDetalle, con, transaction))
                                 {
                                     cmdDetalle.Parameters.AddWithValue("@idVenta", idVenta);
-                                    cmdDetalle.Parameters.AddWithValue("@prod", fila.Cells[0].Value.ToString());
-                                    cmdDetalle.Parameters.AddWithValue("@prec", precioFila);
+                                    cmdDetalle.Parameters.AddWithValue("@prod", fila.Cells[ColCarritoProducto].Value.ToString());
+                                    cmdDetalle.Parameters.AddWithValue("@prec", subtotalFila);
                                     cmdDetalle.Parameters.AddWithValue("@cant", cantidad);
                                     cmdDetalle.ExecuteNonQuery();
                                 }
                             }
 
                             transaction.Commit();
-                            MessageBox.Show("Venta registrada con éxito por RD$ " + totalVenta.ToString("N2") + ".", "Venta completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            MessageBox.Show("Venta registrada con éxito por " + EstilosUI.FormatearMoneda(totalVenta) + ".", "Venta completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
                             dgvCarrito.Rows.Clear();
                             ActualizarTotal();
                         }
@@ -173,13 +268,16 @@ namespace Sistema_simple_de_empanadas
             }
         }
 
+        private void AplicarFiltroBusqueda()
+        {
+            if (dgvProductos.DataSource is not DataTable dt) return;
+            string texto = txtBuscar.Text.Trim().Replace("'", "''");
+            dt.DefaultView.RowFilter = string.IsNullOrEmpty(texto) ? string.Empty : $"Nombre LIKE '%{texto}%'";
+        }
+
         private void txtBuscar_TextChanged(object sender, EventArgs e)
         {
-            if (dgvProductos.DataSource is DataTable dt)
-            {
-                string texto = txtBuscar.Text.Replace("'", "''");
-                dt.DefaultView.RowFilter = string.Format("Nombre LIKE '%{0}%'", texto);
-            }
+            AplicarFiltroBusqueda();
         }
 
         private void btnReporteDiario_Click(object sender, EventArgs e)
@@ -195,7 +293,7 @@ namespace Sistema_simple_de_empanadas
                     {
                         object? resultado = cmd.ExecuteScalar();
                         decimal totalHoy = resultado != null && resultado != DBNull.Value ? Convert.ToDecimal(resultado, CultureInfo.InvariantCulture) : 0;
-                        MessageBox.Show($"Ventas totales de hoy: RD$ {totalHoy.ToString("N2")}", "Reporte de ventas", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show($"Ventas totales de hoy: {EstilosUI.FormatearMoneda(totalHoy)}", "Reporte de ventas", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                 }
             }
@@ -223,19 +321,17 @@ namespace Sistema_simple_de_empanadas
 
         private void dgvCarrito_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-            if (dgvCarrito.Columns[e.ColumnIndex].Name != "btnEliminarCol") return;
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvCarrito.Rows.Count) return;
+            if (dgvCarrito.Columns[e.ColumnIndex].Name != ColBotonQuitar) return;
 
             var fila = dgvCarrito.Rows[e.RowIndex];
-            if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotalActual)) return;
-            if (!int.TryParse(Convert.ToString(fila.Cells[2].Value, CultureInfo.InvariantCulture), out int cantidadActual)) return;
+            if (!TryObtenerFilaCarrito(fila, out decimal precioUnitario, out int cantidadActual, out _)) return;
 
             if (cantidadActual > 1)
             {
-                decimal precioUnitario = subtotalActual / cantidadActual;
                 int nuevaCantidad = cantidadActual - 1;
-                fila.Cells[2].Value = nuevaCantidad;
-                fila.Cells[1].Value = precioUnitario * nuevaCantidad;
+                fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
+                fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
             }
             else
             {
@@ -277,7 +373,7 @@ namespace Sistema_simple_de_empanadas
         {
             if (idProductoSeleccionado == 0)
             {
-                MessageBox.Show("Primero haz doble clic en un producto de la tabla para editarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Primero haz doble clic en un producto del catálogo en la pestaña 'Inventario y Categorías' para editarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -330,10 +426,6 @@ namespace Sistema_simple_de_empanadas
         {
             try
             {
-                string? filtroBusqueda = null;
-                if (dgvProductos.DataSource is DataTable dtActual && !string.IsNullOrWhiteSpace(dtActual.DefaultView.RowFilter))
-                    filtroBusqueda = dtActual.DefaultView.RowFilter;
-
                 Conexion obj = new Conexion();
                 using (var con = obj.ObtenerConexion())
                 {
@@ -349,16 +441,22 @@ namespace Sistema_simple_de_empanadas
                         {
                             DataTable dt = new DataTable();
                             dt.Load(reader);
-                            dgvProductos.AutoGenerateColumns = true;
                             dgvProductos.DataSource = dt;
                         }
+                    }
+
+                    string sqlCatalogo = "SELECT Id, Nombre, Precio, Categoria, Stock FROM Productos WHERE Activo = 1 ORDER BY Nombre ASC";
+                    using (var cmdCatalogo = new SqliteCommand(sqlCatalogo, con))
+                    using (var readerCatalogo = cmdCatalogo.ExecuteReader())
+                    {
+                        DataTable dtCatalogo = new DataTable();
+                        dtCatalogo.Load(readerCatalogo);
+                        dgvCatalogo.DataSource = dtCatalogo;
                     }
                 }
 
                 ConfigurarGridProductos();
-
-                if (string.IsNullOrWhiteSpace(categoria) && !string.IsNullOrWhiteSpace(filtroBusqueda) && dgvProductos.DataSource is DataTable dtNueva)
-                    dtNueva.DefaultView.RowFilter = filtroBusqueda;
+                AplicarFiltroBusqueda();
             }
             catch (SqliteException)
             {
@@ -370,34 +468,116 @@ namespace Sistema_simple_de_empanadas
             }
         }
 
+        private void ConfigurarColumnasGrids()
+        {
+            dgvProductos.AutoGenerateColumns = false;
+            dgvProductos.Columns.Clear();
+            dgvProductos.Columns.AddRange(
+                ColumnaTexto(ColId, "Id", 1F),
+                ColumnaTexto(ColNombre, "Nombre", 46F, 130),
+                ColumnaTexto(ColCategoria, "Categoría", 28F, 108),
+                ColumnaTexto(ColPrecio, "Precio", 26F, 96, moneda: true, derecha: true),
+                ColumnaTexto(ColStock, "Stock", 1F),
+                ColumnaBoton(ColBotonAgregar, "Acción", "Vender", 92));
+
+            dgvCarrito.AutoGenerateColumns = false;
+            dgvCarrito.Columns.Clear();
+            dgvCarrito.Columns.AddRange(
+                ColumnaTexto(ColCarritoProducto, "Producto", 26F, 72),
+                ColumnaTexto(ColPrecio, "Precio", 25F, 88, moneda: true, derecha: true),
+                ColumnaTexto(ColCarritoCantidad, "Cantidad", 18F, 68),
+                ColumnaTexto(ColCarritoSubtotal, "Subtotal", 26F, 88, moneda: true, derecha: true),
+                ColumnaBoton(ColBotonQuitar, "Quitar", "−", 52));
+
+            dgvCatalogo.AutoGenerateColumns = false;
+            dgvCatalogo.Columns.Clear();
+            dgvCatalogo.Columns.AddRange(
+                ColumnaTexto(ColId, "Id", 1F),
+                ColumnaTexto(ColNombre, "Nombre", 44F, 150),
+                ColumnaTexto(ColCategoria, "Categoría", 26F, 110),
+                ColumnaTexto(ColPrecio, "Precio", 20F, 100, moneda: true, derecha: true),
+                ColumnaTexto(ColStock, "Stock", 1F));
+
+            EstilosUI.AplicarGrid(dgvProductos);
+            EstilosUI.AplicarGrid(dgvCarrito);
+            EstilosUI.AplicarGrid(dgvCatalogo);
+            ConfigurarGridProductos();
+        }
+
+        private static DataGridViewTextBoxColumn ColumnaTexto(
+            string nombre, string encabezado, float fillWeight, int minimumWidth = 2, bool moneda = false, bool derecha = false)
+        {
+            var columna = new DataGridViewTextBoxColumn
+            {
+                Name = nombre,
+                DataPropertyName = nombre,
+                HeaderText = encabezado,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = fillWeight > 0F ? fillWeight : 1F,
+                MinimumWidth = minimumWidth >= 2 ? minimumWidth : 2,
+                ReadOnly = true
+            };
+            if (moneda) columna.DefaultCellStyle.Format = EstilosUI.FormatoMoneda;
+            if (derecha)
+            {
+                columna.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                columna.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
+            return columna;
+        }
+
+        private static DataGridViewButtonColumn ColumnaBoton(string nombre, string encabezado, string texto, int ancho)
+        {
+            return new DataGridViewButtonColumn
+            {
+                Name = nombre,
+                HeaderText = encabezado,
+                Text = texto,
+                ToolTipText = nombre == ColBotonAgregar ? "Agregar al carrito" : "Restar 1 unidad o quitar del carrito",
+                UseColumnTextForButtonValue = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                Width = ancho,
+                ReadOnly = true
+            };
+        }
+
         private void ConfigurarGridProductos()
         {
-            dgvProductos.AllowUserToAddRows = false;
-            dgvProductos.ReadOnly = true;
-            dgvProductos.MultiSelect = false;
-            dgvProductos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            CargarEstiloColumnasCatalogo(dgvProductos);
+            CargarEstiloColumnasCatalogo(dgvCatalogo);
+        }
 
-            if (dgvProductos.Columns.Contains("btnAgregarCol"))
+        private static void CargarEstiloColumnasCatalogo(DataGridView grid)
+        {
+            foreach (DataGridViewColumn columna in grid.Columns)
             {
-                dgvProductos.Columns["btnAgregarCol"].DisplayIndex = dgvProductos.Columns.Count - 1;
-                dgvProductos.Columns["btnAgregarCol"].Width = 90;
+                switch (columna.DataPropertyName)
+                {
+                    case ColId:
+                    case ColStock:
+                        columna.Visible = false;
+                        break;
+                    case ColNombre:
+                        columna.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                        break;
+                    case ColCategoria:
+                        columna.HeaderText = "Categoría";
+                        columna.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                        break;
+                    case ColPrecio:
+                        columna.DefaultCellStyle.Format = EstilosUI.FormatoMoneda;
+                        columna.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                        columna.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                        columna.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                        break;
+                }
             }
-            if (dgvProductos.Columns.Contains("Id")) dgvProductos.Columns["Id"].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
-            if (dgvProductos.Columns.Contains("Nombre")) dgvProductos.Columns["Nombre"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            if (dgvProductos.Columns.Contains("Precio")) dgvProductos.Columns["Precio"].Width = 70;
-            if (dgvProductos.Columns.Contains("Categoria")) dgvProductos.Columns["Categoria"].Width = 110;
-            if (dgvProductos.Columns.Contains("Stock")) dgvProductos.Columns["Stock"].Visible = false;
         }
 
         private void ActualizarTotal()
         {
-            decimal total = 0;
-            foreach (DataGridViewRow fila in dgvCarrito.Rows)
-            {
-                if (fila.IsNewRow || fila.Cells[1].Value == null) continue;
-                if (TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotalFila)) total += subtotalFila;
-            }
-            lblTotal.Text = "Total: $" + total.ToString("N2");
+            TryObtenerTotalCarrito(out decimal total);
+            lblTotal.Text = "Total: " + EstilosUI.FormatearMoneda(total);
         }
 
         private void ActualizarInterfazCategorias()
@@ -412,6 +592,7 @@ namespace Sistema_simple_de_empanadas
                     using (var reader = cmd.ExecuteReader())
                     {
                         lstFiltroCategorias.Items.Clear();
+                        lstCategorias.Items.Clear();
                         cmbCategoriasRegistro.Items.Clear();
                         lstFiltroCategorias.Items.Add("TODOS");
 
@@ -420,6 +601,7 @@ namespace Sistema_simple_de_empanadas
                             string nombre = reader["Nombre"].ToString() ?? string.Empty;
                             if (string.IsNullOrWhiteSpace(nombre)) continue;
                             lstFiltroCategorias.Items.Add(nombre);
+                            lstCategorias.Items.Add(nombre);
                             cmbCategoriasRegistro.Items.Add(nombre);
                         }
                     }
@@ -435,26 +617,39 @@ namespace Sistema_simple_de_empanadas
             }
         }
 
+        private void AbrirProductoParaEdicion(DataGridViewRow fila)
+        {
+            object? valorId = ValorCeldaPorPropiedad(fila, ColId);
+            if (valorId == null) return;
+
+            idProductoSeleccionado = Convert.ToInt32(valorId, CultureInfo.InvariantCulture);
+            txtNombre.Text = ValorCeldaPorPropiedad(fila, ColNombre)?.ToString() ?? string.Empty;
+            txtPrecio.Text = Convert.ToString(ValorCeldaPorPropiedad(fila, ColPrecio), CultureInfo.CurrentCulture) ?? string.Empty;
+            cmbCategoriasRegistro.Text = ValorCeldaPorPropiedad(fila, ColCategoria)?.ToString() ?? string.Empty;
+        }
+
         private void dgvProductos_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-            if (dgvProductos.Columns[e.ColumnIndex].Name == "btnAgregarCol") return;
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvProductos.Rows.Count) return;
+            if (dgvProductos.Columns[e.ColumnIndex].Name == ColBotonAgregar) return;
 
-            var fila = dgvProductos.Rows[e.RowIndex];
-            if (fila.Cells["Id"].Value == null) return;
+            tabControl1.SelectedTab = tabInventario;
+            AbrirProductoParaEdicion(dgvProductos.Rows[e.RowIndex]);
+            txtNombre.Focus();
+        }
 
-            idProductoSeleccionado = Convert.ToInt32(fila.Cells["Id"].Value, CultureInfo.InvariantCulture);
-            txtNombre.Text = fila.Cells["Nombre"].Value?.ToString() ?? string.Empty;
-            txtPrecio.Text = Convert.ToString(fila.Cells["Precio"].Value, CultureInfo.CurrentCulture) ?? string.Empty;
-            cmbCategoriasRegistro.Text = fila.Cells["Categoria"].Value?.ToString() ?? string.Empty;
-            MessageBox.Show("Modo edición activado. Puedes modificar los datos y presionar 'Actualizar' o 'Eliminar Producto' para darlo de baja.", "Modo edición", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        private void dgvCatalogo_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvCatalogo.Rows.Count) return;
+            AbrirProductoParaEdicion(dgvCatalogo.Rows[e.RowIndex]);
+            txtNombre.Focus();
         }
 
         private void btnInhabilitar_Click(object sender, EventArgs e)
         {
             if (idProductoSeleccionado == 0)
             {
-                MessageBox.Show("Primero haz doble clic en un producto de la tabla para seleccionarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Primero haz doble clic en un producto del catálogo en la pestaña 'Inventario y Categorías' para seleccionarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -488,8 +683,17 @@ namespace Sistema_simple_de_empanadas
 
         private void lstFiltroCategorias_DoubleClick(object sender, EventArgs e)
         {
-            if (lstFiltroCategorias.SelectedItem == null) return;
-            string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString() ?? string.Empty;
+            DarDeBajaCategoria(lstFiltroCategorias.SelectedItem?.ToString());
+        }
+
+        private void lstCategorias_DoubleClick(object sender, EventArgs e)
+        {
+            DarDeBajaCategoria(lstCategorias.SelectedItem?.ToString());
+        }
+
+        private void DarDeBajaCategoria(string? categoriaSeleccionada)
+        {
+            if (string.IsNullOrWhiteSpace(categoriaSeleccionada)) return;
 
             if (categoriaSeleccionada.Equals("TODOS", StringComparison.OrdinalIgnoreCase))
             {
@@ -585,6 +789,20 @@ namespace Sistema_simple_de_empanadas
             return TryParsePrecio(texto, out numero);
         }
 
+        private static bool TryObtenerFilaCarrito(DataGridViewRow fila, out decimal precioUnitario, out int cantidad, out decimal subtotal)
+        {
+            precioUnitario = 0;
+            cantidad = 0;
+            subtotal = 0;
+
+            if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null) return false;
+            if (!TryConvertirDecimal(fila.Cells[ColPrecio].Value, out precioUnitario)) return false;
+            if (!int.TryParse(Convert.ToString(fila.Cells[ColCarritoCantidad].Value, CultureInfo.InvariantCulture), out cantidad) || cantidad <= 0) return false;
+
+            subtotal = precioUnitario * cantidad;
+            return true;
+        }
+
         private bool TryObtenerTotalCarrito(out decimal total)
         {
             total = 0;
@@ -592,9 +810,9 @@ namespace Sistema_simple_de_empanadas
 
             foreach (DataGridViewRow fila in dgvCarrito.Rows)
             {
-                if (fila.IsNewRow || fila.Cells[1].Value == null) continue;
+                if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null) continue;
                 hayFilas = true;
-                if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotal))
+                if (!TryObtenerFilaCarrito(fila, out _, out _, out decimal subtotal))
                 {
                     total = 0;
                     return false;

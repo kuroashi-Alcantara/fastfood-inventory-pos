@@ -16,11 +16,39 @@ namespace Sistema_simple_de_empanadas
         public FormNuevaCategoria()
         {
             InitializeComponent();
+            MinimumSize = new Size(360, 200);
+            EstilosUI.AplicarEstilos(this);
+        }
+
+        private void FormNuevaCategoria_Load(object sender, EventArgs e)
+        {
+            MinimumSize = new Size(360, 200);
+            txtNombreCat.Focus();
         }
 
         private void label1_Click(object sender, EventArgs e)
         {
 
+        }
+
+        private void btnCancelar_Click(object sender, EventArgs e)
+        {
+            DialogResult = DialogResult.Cancel;
+            Close();
+        }
+
+        private void txtNombreCat_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                btnGuardar.PerformClick();
+            }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                e.SuppressKeyPress = true;
+                btnCancelar.PerformClick();
+            }
         }
 
         private void btnGuardar_Click(object sender, EventArgs e)
@@ -29,7 +57,8 @@ namespace Sistema_simple_de_empanadas
 
             if (string.IsNullOrWhiteSpace(nombreCat))
             {
-                MessageBox.Show("Por favor, escribe un nombre para la categoría.");
+                MessageBox.Show("Por favor, escribe un nombre para la categoría.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtNombreCat.Focus();
                 return;
             }
 
