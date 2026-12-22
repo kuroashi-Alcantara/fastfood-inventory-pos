@@ -1,4 +1,4 @@
-﻿namespace Sistema_simple_de_empanadas
+namespace Sistema_simple_de_empanadas
 {
     partial class FormNuevaCategoria
     {
@@ -52,7 +52,7 @@
             label1.Name = "label1";
             label1.Size = new Size(95, 15);
             label1.TabIndex = 1;
-            label1.Text = "Nueva Categoria";
+            label1.Text = "Nueva Categoría";
             label1.Click += label1_Click;
             // 
             // txtNombreCat

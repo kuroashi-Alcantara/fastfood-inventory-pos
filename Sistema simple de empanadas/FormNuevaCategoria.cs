@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite;
+using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -27,7 +27,7 @@ namespace Sistema_simple_de_empanadas
         {
             string nombreCat = txtNombreCat.Text.Trim();
 
-            if (string.IsNullOrEmpty(nombreCat))
+            if (string.IsNullOrWhiteSpace(nombreCat))
             {
                 MessageBox.Show("Por favor, escribe un nombre para la categoría.");
                 return;
@@ -51,9 +51,13 @@ namespace Sistema_simple_de_empanadas
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }
-            catch (Exception ex)
+            catch (SqliteException)
             {
-                MessageBox.Show("Error al guardar: " + ex.Message);
+                MessageBox.Show("No se pudo guardar la categoría. Verifica que la base de datos esté disponible.", "Error de base de datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Ocurrió un error inesperado al guardar la categoría.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

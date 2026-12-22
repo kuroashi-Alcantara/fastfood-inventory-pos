@@ -1,12 +1,13 @@
 using Microsoft.Data.Sqlite;
 using System.Data;
+using System.Globalization;
 
 namespace Sistema_simple_de_empanadas
 {
     public partial class Form1 : Form
     {
-        // Esta variable recordará qué producto estamos editando
         private int idProductoSeleccionado = 0;
+
         public Form1()
         {
             InitializeComponent();
@@ -16,21 +17,13 @@ namespace Sistema_simple_de_empanadas
 
         private void btnGuardar_Click(object sender, EventArgs e)
         {
-            // ====== EL BLINDAJE ======
             if (idProductoSeleccionado != 0)
             {
-                MessageBox.Show("Estás editando un producto existente. Usa el botón 'Actualizar' para guardar los cambios, o limpia los campos para crear uno nuevo.", "Modo Edición", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return; // Esto detiene el código y evita que se cree el clon
-            }
-
-            // 1. Agregamos el ComboBox a la validación inicial
-            if (string.IsNullOrWhiteSpace(txtNombre.Text) ||
-                string.IsNullOrWhiteSpace(txtPrecio.Text) ||
-                cmbCategoriasRegistro.SelectedItem == null) // Validamos que elija una categoría
-            {
-                MessageBox.Show("Por favor, rellena todos los campos y elige una categoría.");
+                MessageBox.Show("EstÃ¡s editando un producto existente. Usa el botÃ³n 'Actualizar' para guardar los cambios, o limpia los campos para crear uno nuevo.", "Modo ediciÃ³n", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            if (!TryObtenerDatosProducto(out string nombre, out decimal precio, out string categoria)) return;
 
             try
             {
@@ -38,284 +31,238 @@ namespace Sistema_simple_de_empanadas
                 using (var con = objetoConexion.ObtenerConexion())
                 {
                     con.Open();
-
-                    // 2. ACTUALIZAMOS EL SQL (Agregamos Categoria y el parámetro @categoria)
                     string sql = "INSERT INTO Productos (Nombre, Precio, Stock, Categoria) VALUES (@nombre, @precio, @stock, @categoria)";
-
                     using (var cmd = new SqliteCommand(sql, con))
                     {
-                        cmd.Parameters.AddWithValue("@nombre", txtNombre.Text);
-
-                        decimal precio = Convert.ToDecimal(txtPrecio.Text);
+                        cmd.Parameters.AddWithValue("@nombre", nombre);
                         cmd.Parameters.AddWithValue("@precio", precio);
-
                         cmd.Parameters.AddWithValue("@stock", 0);
-
-                        // 3. PASAMOS LA CATEGORÍA AL SQL
-                        cmd.Parameters.AddWithValue("@categoria", cmbCategoriasRegistro.Text);
-
+                        cmd.Parameters.AddWithValue("@categoria", categoria);
                         cmd.ExecuteNonQuery();
                     }
                 }
 
-                MessageBox.Show("¡Producto guardado con éxito!");
-
-                // Limpiamos
+                MessageBox.Show("Producto guardado con Ã©xito.", "Ã‰xito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 txtNombre.Clear();
                 txtPrecio.Clear();
-                cmbCategoriasRegistro.SelectedIndex = -1; // Reseteamos el combo
-
+                cmbCategoriasRegistro.SelectedIndex = -1;
                 CargarProductos();
             }
-            catch (Exception ex)
+            catch (SqliteException)
             {
-                // Este es para cualquier otro error (como problemas con la base de datos)
-                MessageBox.Show("Ocurrió un error inesperado: " + ex.Message);
+                MostrarErrorBaseDatos("guardar el producto");
             }
-
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error inesperado al guardar el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-
 
         private void dgvProductos_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (dgvProductos.Columns[e.ColumnIndex].Name != "btnAgregarCol") return;
 
-            // CRÍTICA TÉCNICA: El candado ahora usa TU nombre real: "btnAgregarCol"
-            if (e.RowIndex >= 0 && dgvProductos.Columns[e.ColumnIndex].Name == "btnAgregarCol")
+            var filaProducto = dgvProductos.Rows[e.RowIndex];
+            if (filaProducto.Cells["Nombre"].Value == null || filaProducto.Cells["Precio"].Value == null) return;
+
+            string nombreSeleccionado = filaProducto.Cells["Nombre"].Value.ToString() ?? string.Empty;
+            if (!TryConvertirDecimal(filaProducto.Cells["Precio"].Value, out decimal precioUnitario)) return;
+
+            bool existe = false;
+            foreach (DataGridViewRow fila in dgvCarrito.Rows)
             {
-                string nombreSeleccionado = dgvProductos.Rows[e.RowIndex].Cells["Nombre"].Value.ToString();
-                // Convertimos a decimal para poder hacer cálculos matemáticos
-                decimal precioUnitario = Convert.ToDecimal(dgvProductos.Rows[e.RowIndex].Cells["Precio"].Value);
-
-                bool existe = false;
-
-                foreach (DataGridViewRow fila in dgvCarrito.Rows)
+                if (fila.IsNewRow || fila.Cells[0].Value == null || fila.Cells[2].Value == null) continue;
+                if (fila.Cells[0].Value.ToString() == nombreSeleccionado)
                 {
-                    if (fila.IsNewRow) continue;
-
-                    if (fila.Cells[0].Value != null && fila.Cells[0].Value.ToString() == nombreSeleccionado)
-                    {
-                        // 1. Aumentamos la cantidad
-                        int nuevaCantidad = Convert.ToInt32(fila.Cells[2].Value) + 1;
-                        fila.Cells[2].Value = nuevaCantidad;
-
-                        // 2. RECALCULAR PRECIO (Subtotal de la fila)
-                        fila.Cells[1].Value = precioUnitario * nuevaCantidad;
-
-                        existe = true;
-                        break;
-                    }
+                    int cantidadActual = Convert.ToInt32(fila.Cells[2].Value, CultureInfo.InvariantCulture);
+                    int nuevaCantidad = cantidadActual + 1;
+                    fila.Cells[2].Value = nuevaCantidad;
+                    fila.Cells[1].Value = precioUnitario * nuevaCantidad;
+                    existe = true;
+                    break;
                 }
-
-                if (!existe)
-                {
-                    // Si es nuevo, el precio es simplemente el unitario
-                    dgvCarrito.Rows.Add(nombreSeleccionado, precioUnitario, 1);
-                }
-
-                ActualizarTotal();
             }
+
+            if (!existe) dgvCarrito.Rows.Add(nombreSeleccionado, precioUnitario, 1);
+            ActualizarTotal();
         }
-
-
 
         private void Form1_Load(object sender, EventArgs e)
         {
-            //dgvProductos.AutoGenerateColumns = false;
         }
 
         private void btnCobrar_Click(object sender, EventArgs e)
         {
-            // 1. Validar que haya algo que vender
-            if (dgvCarrito.Rows.Count == 0)
+            if (!TryObtenerTotalCarrito(out decimal totalVenta) || totalVenta <= 0)
             {
-                MessageBox.Show("El carrito está vacío. Agrega una empanada primero.");
+                MessageBox.Show("El carrito estÃ¡ vacÃ­o. Agrega un producto antes de cobrar.", "Carrito vacÃ­o", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             Conexion objetoConexion = new Conexion();
             using (var con = objetoConexion.ObtenerConexion())
             {
-                con.Open();
-                using (var transaction = con.BeginTransaction())
+                try
                 {
-                    try
+                    con.Open();
+                    using (var transaction = con.BeginTransaction())
                     {
-                        // 1. Preparamos la fecha exacta de la PC (Hora de Rep. Dom.)
-                        // El formato yyyy-MM-dd HH:mm:ss es el estándar que SQLite entiende mejor.
-                        string fechaLocal = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-
-                        // 2. Insertar la Venta principal (Quitamos DateTime('now') y ponemos @fecha)
-                        string sqlVenta = "INSERT INTO Ventas (Fecha, Total) VALUES (@fecha, @total); SELECT last_insert_rowid();";
-                        long idVenta;
-
-                        // Limpiamos el texto del Label para quedarnos solo con el número
-                        decimal totalVenta = Convert.ToDecimal(lblTotal.Text.Replace("Total: $", ""));
-
-                        using (var cmdVenta = new SqliteCommand(sqlVenta, con, transaction))
+                        try
                         {
-                            // CRÍTICA: Ahora pasamos ambos parámetros explícitamente
-                            cmdVenta.Parameters.AddWithValue("@fecha", fechaLocal);
-                            cmdVenta.Parameters.AddWithValue("@total", totalVenta);
+                            string fechaLocal = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                            string sqlVenta = "INSERT INTO Ventas (Fecha, Total) VALUES (@fecha, @total); SELECT last_insert_rowid();";
+                            long idVenta;
 
-                            // ExecuteScalar captura el número que genera 'last_insert_rowid()'
-                            idVenta = Convert.ToInt64(cmdVenta.ExecuteScalar());
-                        }
-
-                        // 3. Insertar cada producto del carrito en el Detalle
-                        // 1. El molde SQL con los nombres exactos de tus columnas en la DB
-                        string sqlDetalle = "INSERT INTO DetalleVenta (VentaId, Producto, PrecioCobrado, Cantidad) VALUES (@idVenta, @prod, @prec, @cant)";
-
-                        foreach (DataGridViewRow fila in dgvCarrito.Rows)
-                        {
-                            // Verificamos que la fila no sea la vacía del final (por seguridad)
-                            if (fila.Cells[0].Value != null)
+                            using (var cmdVenta = new SqliteCommand(sqlVenta, con, transaction))
                             {
+                                cmdVenta.Parameters.AddWithValue("@fecha", fechaLocal);
+                                cmdVenta.Parameters.AddWithValue("@total", totalVenta);
+                                idVenta = Convert.ToInt64(cmdVenta.ExecuteScalar(), CultureInfo.InvariantCulture);
+                            }
+
+                            string sqlDetalle = "INSERT INTO DetalleVenta (VentaId, Producto, PrecioCobrado, Cantidad) VALUES (@idVenta, @prod, @prec, @cant)";
+                            foreach (DataGridViewRow fila in dgvCarrito.Rows)
+                            {
+                                if (fila.IsNewRow || fila.Cells[0].Value == null) continue;
+                                if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal precioFila) ||
+                                    !int.TryParse(Convert.ToString(fila.Cells[2].Value, CultureInfo.InvariantCulture), out int cantidad) ||
+                                    cantidad <= 0)
+                                {
+                                    throw new InvalidOperationException("Datos del carrito invÃ¡lidos.");
+                                }
+
                                 using (var cmdDetalle = new SqliteCommand(sqlDetalle, con, transaction))
                                 {
-                                    // 2. Vinculamos cada @parámetro con la celda correspondiente del dgvCarrito
                                     cmdDetalle.Parameters.AddWithValue("@idVenta", idVenta);
-
-                                    // Cells[0] es la columna 'Producto', Cells[1] es 'Precio', etc.
                                     cmdDetalle.Parameters.AddWithValue("@prod", fila.Cells[0].Value.ToString());
-                                    cmdDetalle.Parameters.AddWithValue("@prec", Convert.ToDecimal(fila.Cells[1].Value));
-                                    cmdDetalle.Parameters.AddWithValue("@cant", Convert.ToInt32(fila.Cells[2].Value));
-
+                                    cmdDetalle.Parameters.AddWithValue("@prec", precioFila);
+                                    cmdDetalle.Parameters.AddWithValue("@cant", cantidad);
                                     cmdDetalle.ExecuteNonQuery();
                                 }
                             }
+
+                            transaction.Commit();
+                            MessageBox.Show("Venta registrada con Ã©xito por RD$ " + totalVenta.ToString("N2") + ".", "Venta completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            dgvCarrito.Rows.Clear();
+                            ActualizarTotal();
                         }
-
-                        transaction.Commit();
-                        MessageBox.Show("¡Venta RD$ " + totalVenta + " registrada con éxito!");
-
-                        // 4. Limpiar para la próxima venta
-                        dgvCarrito.Rows.Clear();
-                        lblTotal.Text = "Total: $0,00";
+                        catch
+                        {
+                            try { transaction.Rollback(); } catch { }
+                            throw;
+                        }
                     }
-                    catch (Exception ex)
-                    {
-                        transaction.Rollback();
-                        MessageBox.Show("Error al procesar la venta: " + ex.Message);
-                    }
+                }
+                catch (SqliteException ex) when (ex.SqliteErrorCode == 5 || ex.SqliteErrorCode == 6)
+                {
+                    MessageBox.Show("La base de datos estÃ¡ ocupada en este momento. Intenta cobrar nuevamente en unos segundos.", "Base de datos ocupada", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                catch (SqliteException)
+                {
+                    MostrarErrorBaseDatos("registrar la venta");
+                }
+                catch (InvalidOperationException)
+                {
+                    MessageBox.Show("No se pudo procesar la venta porque hay datos invÃ¡lidos en el carrito.", "Datos invÃ¡lidos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                catch (Exception)
+                {
+                    MessageBox.Show("OcurriÃ³ un error inesperado al procesar la venta.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
 
         private void txtBuscar_TextChanged(object sender, EventArgs e)
         {
-            // Verificamos que la tabla tenga datos
             if (dgvProductos.DataSource is DataTable dt)
             {
-                // Filtramos la columna "Nombre" por lo que se va escribiendo
-                // El '%' es para que busque en cualquier parte del nombre
-                dt.DefaultView.RowFilter = string.Format("Nombre LIKE '%{0}%'", txtBuscar.Text);
+                string texto = txtBuscar.Text.Replace("'", "''");
+                dt.DefaultView.RowFilter = string.Format("Nombre LIKE '%{0}%'", texto);
             }
         }
 
         private void btnReporteDiario_Click(object sender, EventArgs e)
         {
-            Conexion objetoConexion = new Conexion();
-
-            // 2. Usamos ese objeto para obtener la conexión
-            using (var con = objetoConexion.ObtenerConexion())
+            try
             {
-                con.Open();
-                // Esta consulta suma la columna Total de las ventas de HOY
-                // Con 'localtime' el reporte no se "vence" a las 8:00 PM
-                string sql = "SELECT SUM(Total) FROM Ventas WHERE date(Fecha) = date('now', 'localtime')";
-
-                using (var cmd = new SqliteCommand(sql, con))
+                Conexion objetoConexion = new Conexion();
+                using (var con = objetoConexion.ObtenerConexion())
                 {
-                    // ExecuteScalar devuelve el primer valor de la primera columna
-                    object resultado = cmd.ExecuteScalar();
-
-                    // Si no hay ventas hoy, el resultado será DBNull
-                    decimal totalHoy = resultado != DBNull.Value ? Convert.ToDecimal(resultado) : 0;
-
-                    MessageBox.Show($"Ventas totales de hoy: RD$ {totalHoy.ToString("N2")}",
-                                    "Reporte de Ventas",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Information);
+                    con.Open();
+                    string sql = "SELECT SUM(Total) FROM Ventas WHERE date(Fecha) = date('now', 'localtime')";
+                    using (var cmd = new SqliteCommand(sql, con))
+                    {
+                        object? resultado = cmd.ExecuteScalar();
+                        decimal totalHoy = resultado != null && resultado != DBNull.Value ? Convert.ToDecimal(resultado, CultureInfo.InvariantCulture) : 0;
+                        MessageBox.Show($"Ventas totales de hoy: RD$ {totalHoy.ToString("N2")}", "Reporte de ventas", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
                 }
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("consultar el reporte diario");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error al consultar el reporte diario.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         private void btnHistorial_Click(object sender, EventArgs e)
         {
-            FormHistorial ventanaHistorial = new FormHistorial();
-            ventanaHistorial.ShowDialog(); // ShowDialog hace que no puedan tocar la principal hasta cerrar esta
+            using (FormHistorial ventanaHistorial = new FormHistorial())
+            {
+                ventanaHistorial.ShowDialog();
+            }
         }
 
         private void dgvCarrito_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-
         }
 
         private void dgvCarrito_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            // Validamos fila válida y que sea la columna del botón de eliminar
-            if (e.RowIndex >= 0 && dgvCarrito.Columns[e.ColumnIndex].Name == "btnEliminarCol")
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (dgvCarrito.Columns[e.ColumnIndex].Name != "btnEliminarCol") return;
+
+            var fila = dgvCarrito.Rows[e.RowIndex];
+            if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotalActual)) return;
+            if (!int.TryParse(Convert.ToString(fila.Cells[2].Value, CultureInfo.InvariantCulture), out int cantidadActual)) return;
+
+            if (cantidadActual > 1)
             {
-                // 1. Obtenemos los valores actuales de las celdas
-                // Asumiendo: Cells[1] = Precio/Subtotal, Cells[2] = Cantidad
-                decimal subtotalActual = Convert.ToDecimal(dgvCarrito.Rows[e.RowIndex].Cells[1].Value);
-                int cantidadActual = Convert.ToInt32(dgvCarrito.Rows[e.RowIndex].Cells[2].Value);
-
-                if (cantidadActual > 1)
-                {
-                    // CRÍTICA TÉCNICA: Calculamos cuánto cuesta UNA sola unidad
-                    decimal precioUnitario = subtotalActual / cantidadActual;
-
-                    // Restamos la cantidad
-                    int nuevaCantidad = cantidadActual - 1;
-                    dgvCarrito.Rows[e.RowIndex].Cells[2].Value = nuevaCantidad;
-
-                    // ACTUALIZACIÓN DE DINERO: El precio de la fila ahora baja
-                    // Si tenías 2 jugos (80), ahora mostrará 1 jugo (40)
-                    dgvCarrito.Rows[e.RowIndex].Cells[1].Value = precioUnitario * nuevaCantidad;
-                }
-                else
-                {
-                    // Si solo queda uno, eliminamos la fila completa
-                    dgvCarrito.Rows.RemoveAt(e.RowIndex);
-                }
-
-                // 2. RECALCULAR EL TOTAL GENERAL (El Label de la pantalla principal)
-                ActualizarTotal();
+                decimal precioUnitario = subtotalActual / cantidadActual;
+                int nuevaCantidad = cantidadActual - 1;
+                fila.Cells[2].Value = nuevaCantidad;
+                fila.Cells[1].Value = precioUnitario * nuevaCantidad;
             }
+            else
+            {
+                dgvCarrito.Rows.RemoveAt(e.RowIndex);
+            }
+
+            ActualizarTotal();
         }
 
         private void btnAgregarCategoria_Click(object sender, EventArgs e)
         {
-            // Abrimos el formulario pequeño que ya creamos
-            FormNuevaCategoria frm = new FormNuevaCategoria();
-
-            // Si el usuario guardó la categoría correctamente
-            if (frm.ShowDialog() == DialogResult.OK)
+            using (FormNuevaCategoria frm = new FormNuevaCategoria())
             {
-                // Llamamos al método que llena la Lista y el ComboBox
-                ActualizarInterfazCategorias();
-                MessageBox.Show("Categoría agregada con éxito.");
+                if (frm.ShowDialog() == DialogResult.OK)
+                {
+                    ActualizarInterfazCategorias();
+                    MessageBox.Show("CategorÃ­a agregada con Ã©xito.", "Ã‰xito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
             }
         }
 
         private void lstFiltroCategorias_SelectedIndexChanged(object sender, EventArgs e)
         {
-            // Crítica: Si no hay nada seleccionado, no hacemos nada para evitar errores
             if (lstFiltroCategorias.SelectedItem == null) return;
-
-            string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString();
-
-            // Si el usuario marcó "TODOS", llamamos al método que carga todo
-            if (categoriaSeleccionada == "TODOS")
-            {
-                CargarProductos();
-            }
-            else
-            {
-                // Si eligió una categoría específica, filtramos
-                FiltrarPorCategoria(categoriaSeleccionada);
-            }
+            string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString() ?? string.Empty;
+            if (categoriaSeleccionada == "TODOS") CargarProductos();
+            else FiltrarPorCategoria(categoriaSeleccionada);
         }
 
         private void Limpiar_Click(object sender, EventArgs e)
@@ -323,26 +270,18 @@ namespace Sistema_simple_de_empanadas
             txtNombre.Clear();
             txtPrecio.Clear();
             cmbCategoriasRegistro.SelectedIndex = -1;
-
-            // Apagamos el modo edición
             idProductoSeleccionado = 0;
         }
 
         private void btnActualizar_Click(object sender, EventArgs e)
         {
-            // 1. Validamos que el semáforo esté encendido (que sí estemos editando algo)
             if (idProductoSeleccionado == 0)
             {
                 MessageBox.Show("Primero haz doble clic en un producto de la tabla para editarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // 2. Validamos que no dejen los cuadros de texto vacíos
-            if (string.IsNullOrWhiteSpace(txtNombre.Text) || string.IsNullOrWhiteSpace(txtPrecio.Text))
-            {
-                MessageBox.Show("Por favor, no dejes campos vacíos.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+            if (!TryObtenerDatosProducto(out string nombre, out decimal precio, out string categoria)) return;
 
             try
             {
@@ -350,130 +289,116 @@ namespace Sistema_simple_de_empanadas
                 using (var con = obj.ObtenerConexion())
                 {
                     con.Open();
-                    // 3. LA MAGIA: Hacemos UPDATE solo donde el Id coincida con nuestra memoria
                     string sql = "UPDATE Productos SET Nombre = @nom, Precio = @pre, Categoria = @cat WHERE Id = @id";
-
                     using (var cmd = new SqliteCommand(sql, con))
                     {
-                        cmd.Parameters.AddWithValue("@nom", txtNombre.Text);
-                        cmd.Parameters.AddWithValue("@pre", Convert.ToDecimal(txtPrecio.Text));
-                        cmd.Parameters.AddWithValue("@cat", cmbCategoriasRegistro.Text);
+                        cmd.Parameters.AddWithValue("@nom", nombre);
+                        cmd.Parameters.AddWithValue("@pre", precio);
+                        cmd.Parameters.AddWithValue("@cat", categoria);
                         cmd.Parameters.AddWithValue("@id", idProductoSeleccionado);
-
                         cmd.ExecuteNonQuery();
                     }
                 }
 
-                MessageBox.Show("¡Producto actualizado correctamente!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                // 4. LIMPIEZA: Reutilizamos tu botón Limpiar para borrar los cuadros y apagar el Semáforo
+                MessageBox.Show("Producto actualizado correctamente.", "Ã‰xito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Limpiar_Click(sender, e);
-
-                // 5. RECARGAR: Llenamos la tabla de productos
                 CargarProductos();
-
-                // --- LO NUEVO: BLINDAJE DEL CARRITO ---
-                // 6. Vaciamos el carrito para evitar que se cobre un precio viejo
                 dgvCarrito.Rows.Clear();
-
-                // 7. Forzamos al label del total a volver a $0.00
                 ActualizarTotal();
-                // --------------------------------------
             }
-            catch (Exception ex)
+            catch (SqliteException)
             {
-                MessageBox.Show("Error al actualizar: " + ex.Message, "Error Crítico", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MostrarErrorBaseDatos("actualizar el producto");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error inesperado al actualizar el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         private void CargarProductos()
         {
-            Conexion objetoConexion = new Conexion();
-            using (var con = objetoConexion.ObtenerConexion())
+            CargarProductosFiltrados(null);
+        }
+
+        private void FiltrarPorCategoria(string cat)
+        {
+            CargarProductosFiltrados(cat);
+        }
+
+        private void CargarProductosFiltrados(string? categoria)
+        {
+            try
             {
-                con.Open();
-                string sql = "SELECT Id, Nombre, Precio, Categoria, Stock FROM Productos WHERE Activo = 1";
-                using (var cmd = new SqliteCommand(sql, con))
+                string? filtroBusqueda = null;
+                if (dgvProductos.DataSource is DataTable dtActual && !string.IsNullOrWhiteSpace(dtActual.DefaultView.RowFilter))
+                    filtroBusqueda = dtActual.DefaultView.RowFilter;
+
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
                 {
-                    using (var reader = cmd.ExecuteReader())
+                    con.Open();
+                    string sql = "SELECT Id, Nombre, Precio, Categoria, Stock FROM Productos WHERE Activo = 1";
+                    if (!string.IsNullOrWhiteSpace(categoria)) sql += " AND Categoria = @cat";
+                    sql += " ORDER BY Nombre ASC";
+
+                    using (var cmd = new SqliteCommand(sql, con))
                     {
-                        // Creamos una tabla temporal en memoria
-                        System.Data.DataTable dt = new System.Data.DataTable();
-                        dt.Load(reader);
-                        // La conectamos a tu DataGridView
-                        dgvProductos.DataSource = dt;
-
-                        // 1. Quitar la fila vacía del final
-                        dgvProductos.AllowUserToAddRows = false;
-
-                        // 2. Mover la columna del botón "Vender" al final
-                        dgvProductos.Columns["btnAgregarCol"].DisplayIndex = dgvProductos.ColumnCount - 1;
-
-                        // 3. Ocultar la columna de Stock (ya que no la usamos)
-                        if (dgvProductos.Columns.Contains("Stock"))
+                        if (!string.IsNullOrWhiteSpace(categoria)) cmd.Parameters.AddWithValue("@cat", categoria);
+                        using (var reader = cmd.ExecuteReader())
                         {
-                            dgvProductos.Columns["Stock"].Visible = false;
-                        }
-
-                        // ============================================================
-                        // NUEVO BLOQUE DE DISEÑO INTELIGENTE Y PROTECCIÓN DE BOTONES
-                        // ============================================================
-
-                        // 4. El ID se achica automáticamente al tamaño del número
-                        if (dgvProductos.Columns.Contains("Id"))
-                        {
-                            dgvProductos.Columns["Id"].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
-                        }
-
-                        // 5. El Nombre se vuelve elástico y toma TODO el espacio restante
-                        if (dgvProductos.Columns.Contains("Nombre"))
-                        {
-                            dgvProductos.Columns["Nombre"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                        }
-
-                        // 6. Precio y Categoría con tamaños fijos para que no bailen
-                        if (dgvProductos.Columns.Contains("Precio")) dgvProductos.Columns["Precio"].Width = 70;
-                        if (dgvProductos.Columns.Contains("Categoria")) dgvProductos.Columns["Categoria"].Width = 110;
-
-                        // 7. ¡Escudo protector! Forzamos a tu columna de botones a mantener un buen tamaño
-                        if (dgvProductos.Columns.Contains("btnAgregarCol"))
-                        {
-                            dgvProductos.Columns["btnAgregarCol"].Width = 90;
+                            DataTable dt = new DataTable();
+                            dt.Load(reader);
+                            dgvProductos.AutoGenerateColumns = true;
+                            dgvProductos.DataSource = dt;
                         }
                     }
                 }
+
+                ConfigurarGridProductos();
+
+                if (string.IsNullOrWhiteSpace(categoria) && !string.IsNullOrWhiteSpace(filtroBusqueda) && dgvProductos.DataSource is DataTable dtNueva)
+                    dtNueva.DefaultView.RowFilter = filtroBusqueda;
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("cargar los productos");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error al cargar los productos.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
+        private void ConfigurarGridProductos()
+        {
+            dgvProductos.AllowUserToAddRows = false;
+            dgvProductos.ReadOnly = true;
+            dgvProductos.MultiSelect = false;
+            dgvProductos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+
+            if (dgvProductos.Columns.Contains("btnAgregarCol"))
+            {
+                dgvProductos.Columns["btnAgregarCol"].DisplayIndex = dgvProductos.Columns.Count - 1;
+                dgvProductos.Columns["btnAgregarCol"].Width = 90;
+            }
+            if (dgvProductos.Columns.Contains("Id")) dgvProductos.Columns["Id"].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
+            if (dgvProductos.Columns.Contains("Nombre")) dgvProductos.Columns["Nombre"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            if (dgvProductos.Columns.Contains("Precio")) dgvProductos.Columns["Precio"].Width = 70;
+            if (dgvProductos.Columns.Contains("Categoria")) dgvProductos.Columns["Categoria"].Width = 110;
+            if (dgvProductos.Columns.Contains("Stock")) dgvProductos.Columns["Stock"].Visible = false;
+        }
+
         private void ActualizarTotal()
         {
             decimal total = 0;
             foreach (DataGridViewRow fila in dgvCarrito.Rows)
             {
-                // Crítica: Saltamos la fila vacía de edición
-                if (fila.IsNewRow) continue;
-
-                try
-                {
-                    // Ahora solo nos importa la columna del Precio (Cells[1]), 
-                    // porque ya contiene el subtotal correcto.
-                    if (fila.Cells[1].Value != null)
-                    {
-                        decimal subtotalFila = Convert.ToDecimal(fila.Cells[1].Value);
-
-                        // CRÍTICA: Simplemente sumamos, sin multiplicar de nuevo
-                        total += subtotalFila;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    // Si algo falla, lo registramos en la consola
-                    Console.WriteLine("Error en fila: " + ex.Message);
-                    continue;
-                }
+                if (fila.IsNewRow || fila.Cells[1].Value == null) continue;
+                if (TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotalFila)) total += subtotalFila;
             }
             lblTotal.Text = "Total: $" + total.ToString("N2");
         }
-
 
         private void ActualizarInterfazCategorias()
         {
@@ -481,181 +406,208 @@ namespace Sistema_simple_de_empanadas
             {
                 Conexion obj = new Conexion();
                 using (var con = obj.ObtenerConexion())
+                using (var cmd = new SqliteCommand("SELECT Nombre FROM Categorias WHERE Activo = 1 ORDER BY Nombre ASC", con))
                 {
                     con.Open();
-                    string sql = "SELECT Nombre FROM Categorias WHERE Activo = 1 ORDER BY Nombre ASC";
-                    using (var cmd = new SqliteCommand(sql, con))
+                    using (var reader = cmd.ExecuteReader())
                     {
-                        using (var reader = cmd.ExecuteReader())
+                        lstFiltroCategorias.Items.Clear();
+                        cmbCategoriasRegistro.Items.Clear();
+                        lstFiltroCategorias.Items.Add("TODOS");
+
+                        while (reader.Read())
                         {
-                            // Limpiamos los controles para no duplicar nombres
-                            lstFiltroCategorias.Items.Clear();
-                            cmbCategoriasRegistro.Items.Clear();
-
-                            // Agregamos la opción para volver a ver todos los productos
-                            lstFiltroCategorias.Items.Add("TODOS");
-
-                            while (reader.Read())
-                            {
-                                string nombre = reader["Nombre"].ToString();
-
-                                // La categoría va al filtro (Lista)
-                                lstFiltroCategorias.Items.Add(nombre);
-
-                                // La categoría va al registro (ComboBox)
-                                cmbCategoriasRegistro.Items.Add(nombre);
-                            }
+                            string nombre = reader["Nombre"].ToString() ?? string.Empty;
+                            if (string.IsNullOrWhiteSpace(nombre)) continue;
+                            lstFiltroCategorias.Items.Add(nombre);
+                            cmbCategoriasRegistro.Items.Add(nombre);
                         }
                     }
                 }
             }
-            catch (Exception ex)
+            catch (SqliteException)
             {
-                MessageBox.Show("Error al cargar categorías: " + ex.Message);
+                MostrarErrorBaseDatos("cargar las categorÃ­as");
             }
-        }
-
-
-        private void FiltrarPorCategoria(string cat)
-        {
-            try
+            catch (Exception)
             {
-                Conexion obj = new Conexion();
-                using (var con = obj.ObtenerConexion())
-                {
-                    con.Open();
-                    string sql = "SELECT Id, Nombre, Precio, Categoria FROM Productos WHERE Categoria = @cat AND Activo = 1";
-
-                    using (var cmd = new SqliteCommand(sql, con))
-                    {
-                        cmd.Parameters.AddWithValue("@cat", cat);
-                        DataTable dt = new DataTable();
-                        dt.Load(cmd.ExecuteReader());
-
-                        // PRIMERO: Bloqueamos la generación automática
-                        dgvProductos.AutoGenerateColumns = false;
-
-                        // SEGUNDO: Asignamos los datos
-                        dgvProductos.DataSource = dt;
-
-                        // TERCERO: Refrescamos para que no queden rastros visuales
-                        dgvProductos.Refresh();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error al filtrar: " + ex.Message);
+                MessageBox.Show("OcurriÃ³ un error al cargar las categorÃ­as.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         private void dgvProductos_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            // CRÍTICA TÉCNICA: Solo se activa si haces doble clic, pero NUNCA en el botón de Vender
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (dgvProductos.Columns[e.ColumnIndex].Name == "btnAgregarCol") return;
 
-            if (e.RowIndex >= 0 && dgvProductos.Columns[e.ColumnIndex].Name != "btnAgregarCol")
-            {
-                // 1. Atrapamos el ID oculto y lo guardamos en la memoria (El Semáforo)
-                idProductoSeleccionado = Convert.ToInt32(dgvProductos.Rows[e.RowIndex].Cells["Id"].Value);
+            var fila = dgvProductos.Rows[e.RowIndex];
+            if (fila.Cells["Id"].Value == null) return;
 
-                // 2. Subimos los datos a los cuadros de texto
-                txtNombre.Text = dgvProductos.Rows[e.RowIndex].Cells["Nombre"].Value.ToString();
-                txtPrecio.Text = dgvProductos.Rows[e.RowIndex].Cells["Precio"].Value.ToString();
-                cmbCategoriasRegistro.Text = dgvProductos.Rows[e.RowIndex].Cells["Categoria"].Value.ToString();
-
-                MessageBox.Show("Modo Edición Activado.\nYa puedes modificar los datos en los cuadros de texto y presionar 'Actualizar' o 'Eliminar Producto' para borrarlo de la lista.", "Modo Edición", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            idProductoSeleccionado = Convert.ToInt32(fila.Cells["Id"].Value, CultureInfo.InvariantCulture);
+            txtNombre.Text = fila.Cells["Nombre"].Value?.ToString() ?? string.Empty;
+            txtPrecio.Text = Convert.ToString(fila.Cells["Precio"].Value, CultureInfo.CurrentCulture) ?? string.Empty;
+            cmbCategoriasRegistro.Text = fila.Cells["Categoria"].Value?.ToString() ?? string.Empty;
+            MessageBox.Show("Modo ediciÃ³n activado. Puedes modificar los datos y presionar 'Actualizar' o 'Eliminar Producto' para darlo de baja.", "Modo ediciÃ³n", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void btnInhabilitar_Click(object sender, EventArgs e)
         {
-            // 1. Validamos que haya un producto seleccionado (Usamos el mismo semáforo de editar)
             if (idProductoSeleccionado == 0)
             {
                 MessageBox.Show("Primero haz doble clic en un producto de la tabla para seleccionarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // 2. Pedimos confirmación (Para evitar clics accidentales)
-            DialogResult respuesta = MessageBox.Show("¿Seguro que quieres dejar de vender este producto?\n\nNo se borrará del historial de ventas, pero ya no aparecerá en la caja.", "Confirmar Baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult respuesta = MessageBox.Show("Â¿Seguro que quieres dejar de vender este producto?\n\nNo se borrarÃ¡ del historial de ventas, pero ya no aparecerÃ¡ en la caja.", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (respuesta != DialogResult.Yes) return;
 
-            if (respuesta == DialogResult.Yes)
+            try
             {
-                try
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
+                using (var cmd = new SqliteCommand("UPDATE Productos SET Activo = 0 WHERE Id = @id", con))
                 {
-                    Conexion obj = new Conexion();
-                    using (var con = obj.ObtenerConexion())
-                    {
-                        con.Open();
-                        // 3. LA MAGIA: No usamos DELETE, solo lo "apagamos" poniéndole un 0
-                        string sql = "UPDATE Productos SET Activo = 0 WHERE Id = @id";
-
-                        using (var cmd = new SqliteCommand(sql, con))
-                        {
-                            cmd.Parameters.AddWithValue("@id", idProductoSeleccionado);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    MessageBox.Show("¡Producto dado de baja correctamente!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                    // 4. Limpiamos la pantalla y recargamos la tabla
-                    Limpiar_Click(sender, e);
-                    CargarProductos();
+                    cmd.Parameters.AddWithValue("@id", idProductoSeleccionado);
+                    con.Open();
+                    cmd.ExecuteNonQuery();
                 }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al inhabilitar: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+
+                MessageBox.Show("Producto dado de baja correctamente.", "Ã‰xito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Limpiar_Click(sender, e);
+                CargarProductos();
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("dar de baja el producto");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error al dar de baja el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         private void lstFiltroCategorias_DoubleClick(object sender, EventArgs e)
         {
-            // 1. Validamos que el usuario realmente haya seleccionado algo
             if (lstFiltroCategorias.SelectedItem == null) return;
+            string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString() ?? string.Empty;
 
-            string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString();
-
-            // 2. PROTECCIÓN DEL SISTEMA: No podemos permitir que borren la opción "TODOS"
-            if (categoriaSeleccionada.ToUpper() == "TODOS")
+            if (categoriaSeleccionada.Equals("TODOS", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("La vista 'TODOS' es del sistema y no se puede dar de baja.", "Acción Bloqueada", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("La opciÃ³n 'TODOS' es del sistema y no se puede dar de baja.", "AcciÃ³n no permitida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // 3. Pedimos confirmación al usuario para evitar accidentes
-            DialogResult respuesta = MessageBox.Show($"¿Seguro que deseas dar de baja la categoría '{categoriaSeleccionada}'?\n\nNo se borrará del historial, pero ya no podrás asignársela a nuevos productos.", "Confirmar Baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult respuesta = MessageBox.Show($"Â¿Seguro que deseas dar de baja la categorÃ­a '{categoriaSeleccionada}'?\n\nNo se borrarÃ¡ del historial, pero ya no podrÃ¡s asignarla a nuevos productos.", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (respuesta != DialogResult.Yes) return;
 
-            if (respuesta == DialogResult.Yes)
+            try
             {
-                try
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
+                using (var cmd = new SqliteCommand("UPDATE Categorias SET Activo = 0 WHERE Nombre = @nombre", con))
                 {
-                    Conexion obj = new Conexion();
-                    using (var con = obj.ObtenerConexion())
-                    {
-                        con.Open();
-                        // 4. LA MAGIA: Borrado Lógico en la tabla de Categorias
-                        string sql = "UPDATE Categorias SET Activo = 0 WHERE Nombre = @nombre";
-
-                        using (var cmd = new SqliteCommand(sql, con))
-                        {
-                            cmd.Parameters.AddWithValue("@nombre", categoriaSeleccionada);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    MessageBox.Show("Categoría dada de baja correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                    // 5. Recargar la lista
-                    // IMPORTANTE: Descomenta la línea de abajo y pon el nombre real de tu método que llena la lista
-                    ActualizarInterfazCategorias();
+                    cmd.Parameters.AddWithValue("@nombre", categoriaSeleccionada);
+                    con.Open();
+                    cmd.ExecuteNonQuery();
                 }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al inhabilitar la categoría: " + ex.Message, "Error Crítico", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+
+                MessageBox.Show("CategorÃ­a dada de baja correctamente.", "Ã‰xito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ActualizarInterfazCategorias();
+                CargarProductos();
             }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("dar de baja la categorÃ­a");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("OcurriÃ³ un error al dar de baja la categorÃ­a.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private bool TryObtenerDatosProducto(out string nombre, out decimal precio, out string categoria)
+        {
+            nombre = txtNombre.Text.Trim();
+            categoria = cmbCategoriasRegistro.Text.Trim();
+            precio = 0;
+
+            if (string.IsNullOrWhiteSpace(nombre))
+            {
+                MessageBox.Show("El nombre del producto es obligatorio.", "ValidaciÃ³n", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtNombre.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(categoria) || cmbCategoriasRegistro.SelectedItem == null)
+            {
+                MessageBox.Show("Selecciona una categorÃ­a vÃ¡lida.", "ValidaciÃ³n", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbCategoriasRegistro.Focus();
+                return false;
+            }
+
+            if (!TryParsePrecio(txtPrecio.Text, out precio) || precio <= 0)
+            {
+                MessageBox.Show("Ingresa un precio vÃ¡lido mayor que 0. Puedes usar punto o coma decimal.", "ValidaciÃ³n", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtPrecio.Focus();
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool TryParsePrecio(string? texto, out decimal precio)
+        {
+            precio = 0;
+            if (string.IsNullOrWhiteSpace(texto)) return false;
+
+            string normalizado = texto.Trim().Replace(" ", string.Empty);
+            if (normalizado.Contains(',') && normalizado.Contains('.'))
+            {
+                normalizado = normalizado.LastIndexOf(',') > normalizado.LastIndexOf('.')
+                    ? normalizado.Replace(".", string.Empty).Replace(',', '.')
+                    : normalizado.Replace(",", string.Empty);
+            }
+            else if (normalizado.Contains(','))
+            {
+                normalizado = normalizado.Replace(',', '.');
+            }
+
+            return decimal.TryParse(normalizado, NumberStyles.Number, CultureInfo.InvariantCulture, out precio);
+        }
+
+        private static bool TryConvertirDecimal(object? valor, out decimal numero)
+        {
+            numero = 0;
+            if (valor == null) return false;
+            if (valor is decimal d) { numero = d; return true; }
+
+            string? texto = Convert.ToString(valor, CultureInfo.CurrentCulture);
+            return TryParsePrecio(texto, out numero);
+        }
+
+        private bool TryObtenerTotalCarrito(out decimal total)
+        {
+            total = 0;
+            bool hayFilas = false;
+
+            foreach (DataGridViewRow fila in dgvCarrito.Rows)
+            {
+                if (fila.IsNewRow || fila.Cells[1].Value == null) continue;
+                hayFilas = true;
+                if (!TryConvertirDecimal(fila.Cells[1].Value, out decimal subtotal))
+                {
+                    total = 0;
+                    return false;
+                }
+                total += subtotal;
+            }
+
+            return hayFilas;
+        }
+
+        private static void MostrarErrorBaseDatos(string accion)
+        {
+            MessageBox.Show($"No se pudo {accion} porque la base de datos no estÃ¡ disponible o estÃ¡ ocupada. Intenta nuevamente.", "Error de base de datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

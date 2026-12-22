@@ -1,4 +1,4 @@
-﻿namespace Sistema_simple_de_empanadas
+namespace Sistema_simple_de_empanadas
 {
     partial class FormHistorial
     {
@@ -36,15 +36,17 @@
             // 
             // dgvVentas
             // 
+            dgvVentas.ReadOnly = true;
             dgvVentas.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvVentas.Location = new Point(28, 41);
             dgvVentas.Name = "dgvVentas";
             dgvVentas.Size = new Size(382, 388);
             dgvVentas.TabIndex = 0;
-            dgvVentas.CellContentClick += dgvVentas_CellContentClick;
+            dgvVentas.CellClick += dgvVentas_CellClick;
             // 
             // dgvDetalles
             // 
+            dgvDetalles.ReadOnly = true;
             dgvDetalles.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvDetalles.Location = new Point(448, 41);
             dgvDetalles.Name = "dgvDetalles";

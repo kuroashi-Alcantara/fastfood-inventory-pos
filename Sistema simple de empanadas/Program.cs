@@ -7,7 +7,7 @@ namespace Sistema_simple_de_empanadas
         {
             ApplicationConfiguration.Initialize();
 
-            // --- AGREGAR ESTAS DOS LÕNEAS AQUÕ ---
+            // --- AGREGAR ESTAS DOS L√çNEAS AQU√ç ---
             Conexion db = new Conexion();
             db.InicializarBaseDeDatos();
             // -------------------------------------

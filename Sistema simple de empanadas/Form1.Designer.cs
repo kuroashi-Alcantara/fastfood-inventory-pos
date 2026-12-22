@@ -1,4 +1,4 @@
-﻿namespace Sistema_simple_de_empanadas
+namespace Sistema_simple_de_empanadas
 {
     partial class Form1
     {
@@ -109,6 +109,7 @@
             // dgvProductos
             // 
             dgvProductos.AllowUserToAddRows = false;
+            dgvProductos.ReadOnly = true;
             dgvProductos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvProductos.Columns.AddRange(new DataGridViewColumn[] { Id, Nombre, btnAgregarCol });
             dgvProductos.Location = new Point(155, 39);
@@ -147,6 +148,7 @@
             // dgvCarrito
             // 
             dgvCarrito.AllowUserToAddRows = false;
+            dgvCarrito.ReadOnly = true;
             dgvCarrito.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvCarrito.Columns.AddRange(new DataGridViewColumn[] { Producto, Precio, Cantidad, btnEliminarCol });
             dgvCarrito.Location = new Point(692, 55);
@@ -225,7 +227,7 @@
             lblreporte.Name = "lblreporte";
             lblreporte.Size = new Size(95, 15);
             lblreporte.TabIndex = 10;
-            lblreporte.Text = "Reportes rapidos";
+            lblreporte.Text = "Reportes rápidos";
             // 
             // btnReporteDiario
             // 
@@ -259,7 +261,7 @@
             btnAgregarCategoria.Name = "btnAgregarCategoria";
             btnAgregarCategoria.Size = new Size(147, 23);
             btnAgregarCategoria.TabIndex = 13;
-            btnAgregarCategoria.Text = "Agregar Categoria Nueva";
+            btnAgregarCategoria.Text = "Agregar Categoría Nueva";
             btnAgregarCategoria.UseVisualStyleBackColor = false;
             btnAgregarCategoria.Click += btnAgregarCategoria_Click;
             // 
@@ -281,7 +283,7 @@
             label1.Name = "label1";
             label1.Size = new Size(58, 15);
             label1.TabIndex = 15;
-            label1.Text = "Categoria";
+            label1.Text = "Categoría";
             // 
             // cmbCategoriasRegistro
             // 
@@ -335,7 +337,7 @@
             label2.Name = "label2";
             label2.Size = new Size(118, 15);
             label2.TabIndex = 20;
-            label2.Text = "Categorias Existentes";
+            label2.Text = "Categorías Existentes";
             // 
             // Form1
             // 

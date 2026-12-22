@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite; // La librería que instalamos por NuGet
+using Microsoft.Data.Sqlite; // La librería que instalamos por NuGet
 using System;
 using System.IO;
 
