@@ -18,6 +18,12 @@ namespace Sistema_simple_de_empanadas
         private void InitializeComponent()
         {
             tlpPrincipal = new TableLayoutPanel();
+            tlpFiltros = new TableLayoutPanel();
+            lblPeriodo = new Label();
+            cmbPeriodo = new ComboBox();
+            dtpDesde = new DateTimePicker();
+            dtpHasta = new DateTimePicker();
+            btnFiltrar = new Button();
             pnlResumen = new Panel();
             lblResumen = new Label();
             tlpGrillas = new TableLayoutPanel();
@@ -32,6 +38,7 @@ namespace Sistema_simple_de_empanadas
             pnlBotones = new Panel();
             btnCerrar = new Button();
             tlpPrincipal.SuspendLayout();
+            tlpFiltros.SuspendLayout();
             pnlResumen.SuspendLayout();
             tlpGrillas.SuspendLayout();
             pnlVentas.SuspendLayout();
@@ -48,26 +55,124 @@ namespace Sistema_simple_de_empanadas
             tlpPrincipal.BackColor = Color.FromArgb(244, 246, 249);
             tlpPrincipal.ColumnCount = 1;
             tlpPrincipal.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpPrincipal.Controls.Add(pnlResumen, 0, 0);
-            tlpPrincipal.Controls.Add(tlpGrillas, 0, 1);
-            tlpPrincipal.Controls.Add(pnlBotones, 0, 2);
+            tlpPrincipal.Controls.Add(tlpFiltros, 0, 0);
+            tlpPrincipal.Controls.Add(pnlResumen, 0, 1);
+            tlpPrincipal.Controls.Add(tlpGrillas, 0, 2);
+            tlpPrincipal.Controls.Add(pnlBotones, 0, 3);
             tlpPrincipal.Dock = DockStyle.Fill;
             tlpPrincipal.Location = new Point(12, 12);
             tlpPrincipal.Margin = new Padding(0);
             tlpPrincipal.Name = "tlpPrincipal";
-            tlpPrincipal.RowCount = 3;
+            tlpPrincipal.RowCount = 4;
+            tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
             tlpPrincipal.Size = new Size(976, 536);
             tlpPrincipal.TabIndex = 0;
             // 
+            // tlpFiltros
+            // 
+            tlpFiltros.BackColor = Color.White;
+            tlpFiltros.ColumnCount = 6;
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86F));
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 164F));
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 144F));
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 144F));
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpFiltros.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110F));
+            tlpFiltros.Controls.Add(lblPeriodo, 0, 0);
+            tlpFiltros.Controls.Add(cmbPeriodo, 1, 0);
+            tlpFiltros.Controls.Add(dtpDesde, 2, 0);
+            tlpFiltros.Controls.Add(dtpHasta, 3, 0);
+            tlpFiltros.Controls.Add(btnFiltrar, 5, 0);
+            tlpFiltros.Dock = DockStyle.Fill;
+            tlpFiltros.Location = new Point(0, 0);
+            tlpFiltros.Margin = new Padding(0, 0, 0, 10);
+            tlpFiltros.Name = "tlpFiltros";
+            tlpFiltros.Padding = new Padding(12, 10, 12, 10);
+            tlpFiltros.RowCount = 1;
+            tlpFiltros.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpFiltros.Size = new Size(976, 58);
+            tlpFiltros.TabIndex = 3;
+            // 
+            // lblPeriodo
+            // 
+            lblPeriodo.AutoSize = false;
+            lblPeriodo.Dock = DockStyle.Fill;
+            lblPeriodo.Font = new Font("Segoe UI", 9F);
+            lblPeriodo.ForeColor = Color.FromArgb(15, 23, 42);
+            lblPeriodo.Location = new Point(12, 12);
+            lblPeriodo.Margin = new Padding(0, 0, 8, 0);
+            lblPeriodo.Name = "lblPeriodo";
+            lblPeriodo.Size = new Size(78, 36);
+            lblPeriodo.TabIndex = 0;
+            lblPeriodo.Text = "Período:";
+            lblPeriodo.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // cmbPeriodo
+            // 
+            cmbPeriodo.Dock = DockStyle.Fill;
+            cmbPeriodo.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbPeriodo.FlatStyle = FlatStyle.Standard;
+            cmbPeriodo.Font = new Font("Segoe UI", 9F);
+            cmbPeriodo.Items.AddRange(new object[] { "Últimos 7 días", "Hoy", "Este mes", "Rango personalizado", "Todas" });
+            cmbPeriodo.Location = new Point(106, 12);
+            cmbPeriodo.Margin = new Padding(0, 0, 8, 0);
+            cmbPeriodo.Name = "cmbPeriodo";
+            cmbPeriodo.SelectedIndex = 0;
+            cmbPeriodo.Size = new Size(156, 36);
+            cmbPeriodo.TabIndex = 1;
+            cmbPeriodo.SelectedIndexChanged += CmbPeriodo_SelectedIndexChanged;
+            // 
+            // dtpDesde
+            // 
+            dtpDesde.Dock = DockStyle.Fill;
+            dtpDesde.Enabled = false;
+            dtpDesde.Font = new Font("Segoe UI", 9F);
+            dtpDesde.Format = DateTimePickerFormat.Short;
+            dtpDesde.Location = new Point(278, 12);
+            dtpDesde.Margin = new Padding(0, 0, 8, 0);
+            dtpDesde.Name = "dtpDesde";
+            dtpDesde.Size = new Size(136, 36);
+            dtpDesde.TabIndex = 2;
+            // 
+            // dtpHasta
+            // 
+            dtpHasta.Dock = DockStyle.Fill;
+            dtpHasta.Enabled = false;
+            dtpHasta.Font = new Font("Segoe UI", 9F);
+            dtpHasta.Format = DateTimePickerFormat.Short;
+            dtpHasta.Location = new Point(430, 12);
+            dtpHasta.Margin = new Padding(0, 0, 8, 0);
+            dtpHasta.Name = "dtpHasta";
+            dtpHasta.Size = new Size(136, 36);
+            dtpHasta.TabIndex = 3;
+            // 
+            // btnFiltrar
+            // 
+            btnFiltrar.BackColor = Color.FromArgb(37, 99, 235);
+            btnFiltrar.Cursor = Cursors.Hand;
+            btnFiltrar.Dock = DockStyle.Fill;
+            btnFiltrar.FlatAppearance.BorderSize = 0;
+            btnFiltrar.FlatStyle = FlatStyle.Flat;
+            btnFiltrar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnFiltrar.ForeColor = Color.White;
+            btnFiltrar.Location = new Point(854, 12);
+            btnFiltrar.Margin = new Padding(0);
+            btnFiltrar.Name = "btnFiltrar";
+            btnFiltrar.Size = new Size(110, 36);
+            btnFiltrar.TabIndex = 4;
+            btnFiltrar.Text = "Filtrar";
+            btnFiltrar.UseVisualStyleBackColor = false;
+            btnFiltrar.Click += btnFiltrar_Click;
+            // 
             // pnlResumen
             // 
             pnlResumen.BackColor = Color.White;
             pnlResumen.Controls.Add(lblResumen);
             pnlResumen.Dock = DockStyle.Fill;
-            pnlResumen.Location = new Point(0, 0);
+            pnlResumen.Location = new Point(0, 68);
             pnlResumen.Margin = new Padding(0, 0, 0, 10);
             pnlResumen.Name = "pnlResumen";
             pnlResumen.Padding = new Padding(12);
@@ -78,7 +183,7 @@ namespace Sistema_simple_de_empanadas
             // 
             lblResumen.AutoSize = false;
             lblResumen.Dock = DockStyle.Fill;
-            lblResumen.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblResumen.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblResumen.ForeColor = Color.FromArgb(15, 23, 42);
             lblResumen.Location = new Point(12, 10);
             lblResumen.Name = "lblResumen";
@@ -96,7 +201,7 @@ namespace Sistema_simple_de_empanadas
             tlpGrillas.Controls.Add(pnlVentas, 0, 0);
             tlpGrillas.Controls.Add(pnlDetalle, 1, 0);
             tlpGrillas.Dock = DockStyle.Fill;
-            tlpGrillas.Location = new Point(0, 58);
+            tlpGrillas.Location = new Point(0, 116);
             tlpGrillas.Margin = new Padding(0);
             tlpGrillas.Name = "tlpGrillas";
             tlpGrillas.RowCount = 1;
@@ -144,7 +249,7 @@ namespace Sistema_simple_de_empanadas
             lblTituloVentas.Name = "lblTituloVentas";
             lblTituloVentas.Size = new Size(536, 24);
             lblTituloVentas.TabIndex = 0;
-            lblTituloVentas.Text = "Ventas recientes (clic para ver detalle)";
+            lblTituloVentas.Text = "Ventas del período (clic para ver detalle)";
             lblTituloVentas.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // dgvVentas
@@ -278,6 +383,7 @@ namespace Sistema_simple_de_empanadas
             Text = "Historial de Ventas";
             Load += FormHistorial_Load;
             tlpPrincipal.ResumeLayout(false);
+            tlpFiltros.ResumeLayout(false);
             pnlResumen.ResumeLayout(false);
             tlpGrillas.ResumeLayout(false);
             pnlVentas.ResumeLayout(false);
@@ -293,6 +399,12 @@ namespace Sistema_simple_de_empanadas
         #endregion
 
         private TableLayoutPanel tlpPrincipal;
+        private TableLayoutPanel tlpFiltros;
+        private Label lblPeriodo;
+        private ComboBox cmbPeriodo;
+        private DateTimePicker dtpDesde;
+        private DateTimePicker dtpHasta;
+        private Button btnFiltrar;
         private Panel pnlResumen;
         private Label lblResumen;
         private TableLayoutPanel tlpGrillas;

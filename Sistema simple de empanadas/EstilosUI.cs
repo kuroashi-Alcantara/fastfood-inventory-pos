@@ -23,6 +23,7 @@ namespace Sistema_simple_de_empanadas
         public static readonly Color Gris = Color.FromArgb(0x64, 0x74, 0x8B);
         public static readonly Color GrisClaro = Color.FromArgb(0xE2, 0xE8, 0xF0);
         public static readonly Color Rojo = Color.FromArgb(0xDC, 0x26, 0x26);
+        public static readonly Color Ambar = Color.FromArgb(0xD9, 0x77, 0x06);
         public static readonly Color RojoClaro = Color.FromArgb(0xFE, 0xE2, 0xE2);
         public static readonly Color Pizarra = Color.FromArgb(0x33, 0x41, 0x55);
         public static readonly Color Destacado = Color.FromArgb(0xEF, 0xF6, 0xFF);
@@ -90,7 +91,7 @@ namespace Sistema_simple_de_empanadas
         {
             return tabla.Name is "tlpBusqueda" or "tlpCobro" or "tlpForm" or "tlpCatGestion"
                 or "tlpCatBotones" or "tlpReportes" or "tlpCategorias" or "tlpProductos"
-                or "tlpCatalogoContenido" or "tlpCategoriasContenido";
+                or "tlpCatalogoContenido" or "tlpCategoriasContenido" or "tlpFiltros";
         }
 
         private static void AplicarEtiquetaPorNombre(Label etiqueta)
@@ -102,6 +103,12 @@ namespace Sistema_simple_de_empanadas
                     etiqueta.ForeColor = Texto;
                     etiqueta.TextAlign = ContentAlignment.MiddleCenter;
                     break;
+                case "lblDevuelta":
+                    etiqueta.Font = Fuente(9F, FontStyle.Bold);
+                    etiqueta.ForeColor = TextoSecundario;
+                    etiqueta.TextAlign = ContentAlignment.MiddleRight;
+                    break;
+                case "lblPeriodo":
                 case "lblreporte":
                 case "lblAyudaCategorias":
                     etiqueta.Font = Fuente(8F);
@@ -136,6 +143,7 @@ namespace Sistema_simple_de_empanadas
                 case "btnGuardar":
                 case "btnActualizar":
                 case "btnAgregarCategoria":
+                case "btnFiltrar":
                     fondo = Azul;
                     texto = Tarjeta;
                     break;
@@ -279,9 +287,32 @@ namespace Sistema_simple_de_empanadas
                     if (botonColumna.Name == "btnAgregarCol")
                         AplicarBotonCelda(botonColumna, Verde, Tarjeta, "Vender", 92);
                     else if (botonColumna.Name == "btnEliminarCol")
-                        AplicarBotonCelda(botonColumna, RojoClaro, Rojo, "-1", 44);
+                        AplicarBotonCelda(botonColumna, RojoClaro, Rojo, "−", 58);
                 }
             }
+
+            grid.CellFormatting -= CeldasStock_CellFormatting;
+            grid.CellFormatting += CeldasStock_CellFormatting;
+        }
+
+        private static void CeldasStock_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (sender is not DataGridView grid || e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (grid.Columns[e.ColumnIndex].DataPropertyName != "Stock") return;
+
+            DataGridViewCellStyle? estilo = e.CellStyle;
+            if (estilo == null) return;
+
+            estilo.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            if (e.Value == null || e.Value == DBNull.Value) return;
+            if (!int.TryParse(Convert.ToString(e.Value, CultureInfo.InvariantCulture), out int stock)) return;
+
+            Color color = Texto;
+            if (stock <= 0) color = Rojo;
+            else if (stock <= 5) color = Ambar;
+
+            estilo.ForeColor = color;
+            estilo.SelectionForeColor = color;
         }
 
         public static void AplicarBotonCelda(DataGridViewButtonColumn columna, Color fondo, Color texto, string simbolo, int ancho)
