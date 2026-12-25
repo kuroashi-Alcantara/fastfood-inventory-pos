@@ -1,12 +1,5 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Sistema_simple_de_empanadas
@@ -28,7 +21,6 @@ namespace Sistema_simple_de_empanadas
 
         private void label1_Click(object sender, EventArgs e)
         {
-
         }
 
         private void btnCancelar_Click(object sender, EventArgs e)
@@ -68,15 +60,40 @@ namespace Sistema_simple_de_empanadas
                 using (var con = obj.ObtenerConexion())
                 {
                     con.Open();
-                    // "OR IGNORE" evita errores si el usuario intenta crear una que ya existe
-                    string sql = "INSERT OR IGNORE INTO Categorias (Nombre) VALUES (@nombre)";
-                    using (var cmd = new SqliteCommand(sql, con))
+                    CategoriaEstado estado = ConsultarEstadoCategoria(con, nombreCat);
+                    if (estado.Existe && estado.Activo)
                     {
-                        cmd.Parameters.AddWithValue("@nombre", nombreCat);
-                        cmd.ExecuteNonQuery();
+                        MessageBox.Show($"Ya existe una categoría activa llamada '{estado.NombreReal}'.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        txtNombreCat.Focus();
+                        txtNombreCat.SelectAll();
+                        return;
+                    }
+
+                    if (estado.Existe && !estado.Activo)
+                    {
+                        DialogResult respuesta = MessageBox.Show(
+                            $"Ya existe una categoría inhabilitada llamada '{estado.NombreReal}'. ¿Deseas reactivarla?",
+                            "Reactivar categoría",
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Question);
+                        if (respuesta != DialogResult.Yes) return;
+
+                        using (var cmd = new SqliteCommand("UPDATE Categorias SET Activo = 1 WHERE Id = @id", con))
+                        {
+                            cmd.Parameters.AddWithValue("@id", estado.Id);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (var cmd = new SqliteCommand("INSERT INTO Categorias (Nombre, Activo) VALUES (@nombre, 1)", con))
+                        {
+                            cmd.Parameters.AddWithValue("@nombre", nombreCat);
+                            cmd.ExecuteNonQuery();
+                        }
                     }
                 }
-                // CRÍTICO: Avisamos al FormPrincipal que se guardó con éxito
+
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }
@@ -88,6 +105,39 @@ namespace Sistema_simple_de_empanadas
             {
                 MessageBox.Show("Ocurrió un error inesperado al guardar la categoría.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private readonly struct CategoriaEstado
+        {
+            public CategoriaEstado(bool existe, long id, string nombreReal, bool activo)
+            {
+                Existe = existe;
+                Id = id;
+                NombreReal = nombreReal;
+                Activo = activo;
+            }
+
+            public bool Existe { get; }
+            public long Id { get; }
+            public string NombreReal { get; }
+            public bool Activo { get; }
+        }
+
+        private static CategoriaEstado ConsultarEstadoCategoria(SqliteConnection con, string nombre)
+        {
+            using (var cmd = new SqliteCommand("SELECT Id, Nombre, Activo FROM Categorias", con))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    string nombreActual = reader["Nombre"]?.ToString() ?? string.Empty;
+                    if (!string.Equals(nombreActual.Trim(), nombre.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                    long id = reader["Id"] == DBNull.Value ? 0 : Convert.ToInt64(reader["Id"]);
+                    bool activo = reader["Activo"] != DBNull.Value && Convert.ToInt32(reader["Activo"]) == 1;
+                    return new CategoriaEstado(true, id, nombreActual, activo);
+                }
+            }
+            return new CategoriaEstado(false, 0, nombre, false);
         }
     }
 }

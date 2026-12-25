@@ -22,6 +22,8 @@ namespace Sistema_simple_de_empanadas
         private const string MetodoEfectivo = "Efectivo";
 
         private int idProductoSeleccionado = 0;
+        private bool productoSeleccionadoInactivo = false;
+        private bool _cargando = false;
         private DateTime ultimoClicAgregar = DateTime.MinValue;
         private DateTime ultimoClicQuitar = DateTime.MinValue;
         private const int UmbralDobleClicMs = 400;
@@ -36,6 +38,7 @@ namespace Sistema_simple_de_empanadas
             CargarProductos();
             ActualizarInterfazCategorias();
             ActualizarTotal();
+            AplicarModoProducto();
         }
 
         private void tabControl1_DrawItem(object sender, DrawItemEventArgs e)
@@ -114,6 +117,8 @@ namespace Sistema_simple_de_empanadas
             }
 
             if (!TryObtenerDatosProducto(out string nombre, out decimal precio, out string categoria)) return;
+            bool controlaStock = chkControlaStock.Checked;
+            int stock = controlaStock ? (int)numStock.Value : 0;
 
             try
             {
@@ -121,22 +126,47 @@ namespace Sistema_simple_de_empanadas
                 using (var con = objetoConexion.ObtenerConexion())
                 {
                     con.Open();
-                    string sql = "INSERT INTO Productos (Nombre, Precio, Stock, Categoria) VALUES (@nombre, @precio, @stock, @categoria)";
-                    using (var cmd = new SqliteCommand(sql, con))
+                    var existente = ObtenerProductoPorNombre(con, nombre);
+                    if (existente.HasValue)
+                    {
+                        if (existente.Value.Activo)
+                        {
+                            MessageBox.Show("Ya existe un producto activo con ese nombre.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            txtNombre.Focus();
+                            txtNombre.SelectAll();
+                            return;
+                        }
+
+                        DialogResult respuesta = MessageBox.Show(
+                            "Ya existe un producto inactivo llamado '" + existente.Value.Nombre + "'.\n\n¿Deseas reactivarlo con los datos ingresados?",
+                            "Producto inactivo",
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Question);
+                        if (respuesta != DialogResult.Yes) return;
+
+                        if (ReactivarProducto(con, existente.Value.Id, existente.Value.Nombre, categoria, precio, stock, controlaStock, false))
+                        {
+                            CargarProductos();
+                            LimpiarFormularioProducto();
+                            MessageBox.Show("Producto reactivado con éxito.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        return;
+                    }
+
+                    using (var cmd = new SqliteCommand("INSERT INTO Productos (Nombre, Precio, Categoria, Activo, Stock, ControlaStock) VALUES (@nombre, @precio, @categoria, 1, @stock, @controlaStock)", con))
                     {
                         cmd.Parameters.AddWithValue("@nombre", nombre);
                         cmd.Parameters.AddWithValue("@precio", precio);
-                        cmd.Parameters.AddWithValue("@stock", (int)numStock.Value);
                         cmd.Parameters.AddWithValue("@categoria", categoria);
+                        cmd.Parameters.AddWithValue("@stock", stock);
+                        cmd.Parameters.AddWithValue("@controlaStock", controlaStock ? 1 : 0);
                         cmd.ExecuteNonQuery();
                     }
                 }
 
-                MessageBox.Show("Producto guardado con éxito.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                txtNombre.Clear();
-                txtPrecio.Clear();
-                cmbCategoriasRegistro.SelectedIndex = -1;
                 CargarProductos();
+                LimpiarFormularioProducto();
+                MessageBox.Show("Producto guardado con éxito.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (SqliteException)
             {
@@ -555,22 +585,48 @@ namespace Sistema_simple_de_empanadas
 
         private void Limpiar_Click(object sender, EventArgs e)
         {
-            txtNombre.Clear();
-            txtPrecio.Clear();
-            cmbCategoriasRegistro.SelectedIndex = -1;
-            numStock.Value = 0;
+            LimpiarFormularioProducto();
+        }
+
+        private void LimpiarFormularioProducto()
+        {
+            _cargando = true;
+            try
+            {
+                txtNombre.Clear();
+                txtPrecio.Clear();
+                cmbCategoriasRegistro.SelectedIndex = -1;
+                chkControlaStock.Checked = false;
+                numStock.Value = 0;
+                numStock.Enabled = false;
+            }
+            finally
+            {
+                _cargando = false;
+            }
             idProductoSeleccionado = 0;
+            productoSeleccionadoInactivo = false;
+            dgvCatalogo.ClearSelection();
+            dgvCatalogo.CurrentCell = null;
+            AplicarModoProducto();
         }
 
         private void btnActualizar_Click(object sender, EventArgs e)
         {
             if (idProductoSeleccionado == 0)
             {
-                MessageBox.Show("Primero haz doble clic en un producto del catálogo en la pestaña 'Inventario y Categorías' para editarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Primero haz clic en un producto del catálogo en la pestaña 'Inventario y Categorías' para editarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (productoSeleccionadoInactivo)
+            {
+                MessageBox.Show("Este producto está inhabilitado. Usa 'Reactivar Producto' si deseas volver a habilitarlo.", "Producto inhabilitado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (!TryObtenerDatosProducto(out string nombre, out decimal precio, out string categoria)) return;
+            bool controlaStock = chkControlaStock.Checked;
+            int stock = controlaStock ? (int)numStock.Value : 0;
 
             try
             {
@@ -578,20 +634,34 @@ namespace Sistema_simple_de_empanadas
                 using (var con = obj.ObtenerConexion())
                 {
                     con.Open();
-                    string sql = "UPDATE Productos SET Nombre = @nom, Precio = @pre, Categoria = @cat, Stock = @stock WHERE Id = @id";
-                    using (var cmd = new SqliteCommand(sql, con))
+                    var existente = ObtenerProductoPorNombre(con, nombre);
+                    if (existente.HasValue && existente.Value.Id != idProductoSeleccionado)
+                    {
+                        if (existente.Value.Activo)
+                        {
+                            MessageBox.Show("Ya existe otro producto activo con ese nombre.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            txtNombre.Focus();
+                            txtNombre.SelectAll();
+                            return;
+                        }
+                        MessageBox.Show("Ya existe un producto inactivo con ese nombre. Reactívalo desde la vista de inhabilitados.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    using (var cmd = new SqliteCommand("UPDATE Productos SET Nombre = @nom, Precio = @pre, Categoria = @cat, Stock = @stock, ControlaStock = @controlaStock WHERE Id = @id", con))
                     {
                         cmd.Parameters.AddWithValue("@nom", nombre);
                         cmd.Parameters.AddWithValue("@pre", precio);
                         cmd.Parameters.AddWithValue("@cat", categoria);
-                        cmd.Parameters.AddWithValue("@stock", (int)numStock.Value);
+                        cmd.Parameters.AddWithValue("@stock", stock);
+                        cmd.Parameters.AddWithValue("@controlaStock", controlaStock ? 1 : 0);
                         cmd.Parameters.AddWithValue("@id", idProductoSeleccionado);
                         cmd.ExecuteNonQuery();
                     }
                 }
 
                 MessageBox.Show("Producto actualizado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                Limpiar_Click(sender, e);
+                LimpiarFormularioProducto();
                 CargarProductos();
                 dgvCarrito.Rows.Clear();
                 ActualizarTotal();
@@ -639,13 +709,17 @@ namespace Sistema_simple_de_empanadas
                         }
                     }
 
-                    string sqlCatalogo = "SELECT Id, Nombre, Precio, Categoria, Stock, ControlaStock FROM Productos WHERE Activo = 1 ORDER BY Nombre ASC";
+                    int activoCatalogo = chkVerInhabilitados.Checked ? 0 : 1;
+                    string sqlCatalogo = "SELECT Id, Nombre, Precio, Categoria, Stock, ControlaStock FROM Productos WHERE Activo = @activo ORDER BY Nombre ASC";
                     using (var cmdCatalogo = new SqliteCommand(sqlCatalogo, con))
-                    using (var readerCatalogo = cmdCatalogo.ExecuteReader())
                     {
-                        DataTable dtCatalogo = new DataTable();
-                        dtCatalogo.Load(readerCatalogo);
-                        dgvCatalogo.DataSource = dtCatalogo;
+                        cmdCatalogo.Parameters.AddWithValue("@activo", activoCatalogo);
+                        using (var readerCatalogo = cmdCatalogo.ExecuteReader())
+                        {
+                            DataTable dtCatalogo = new DataTable();
+                            dtCatalogo.Load(readerCatalogo);
+                            dgvCatalogo.DataSource = dtCatalogo;
+                        }
                     }
                 }
 
@@ -858,25 +932,40 @@ namespace Sistema_simple_de_empanadas
             {
                 Conexion obj = new Conexion();
                 using (var con = obj.ObtenerConexion())
-                using (var cmd = new SqliteCommand("SELECT Nombre FROM Categorias WHERE Activo = 1 ORDER BY Nombre ASC", con))
                 {
                     con.Open();
+                    using (var cmd = new SqliteCommand("SELECT Nombre FROM Categorias WHERE Activo = 1 ORDER BY Nombre ASC", con))
                     using (var reader = cmd.ExecuteReader())
                     {
                         lstFiltroCategorias.Items.Clear();
-                        lstCategorias.Items.Clear();
                         cmbCategoriasRegistro.Items.Clear();
-
                         while (reader.Read())
                         {
                             string nombre = reader["Nombre"].ToString() ?? string.Empty;
                             if (string.IsNullOrWhiteSpace(nombre)) continue;
                             lstFiltroCategorias.Items.Add(nombre);
-                            lstCategorias.Items.Add(nombre);
                             cmbCategoriasRegistro.Items.Add(nombre);
                         }
                     }
+
+                    int activo = chkVerInhabilitadas.Checked ? 0 : 1;
+                    using (var cmd = new SqliteCommand("SELECT Nombre FROM Categorias WHERE Activo = @activo ORDER BY Nombre ASC", con))
+                    {
+                        cmd.Parameters.AddWithValue("@activo", activo);
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            lstCategorias.Items.Clear();
+                            while (reader.Read())
+                            {
+                                string nombre = reader["Nombre"].ToString() ?? string.Empty;
+                                if (string.IsNullOrWhiteSpace(nombre)) continue;
+                                lstCategorias.Items.Add(nombre);
+                            }
+                        }
+                    }
                 }
+
+                ActualizarEstadoBotonCategoria();
             }
             catch (SqliteException)
             {
@@ -891,18 +980,36 @@ namespace Sistema_simple_de_empanadas
         private void AbrirProductoParaEdicion(DataGridViewRow fila)
         {
             object? valorId = ValorCeldaPorPropiedad(fila, ColId);
-            if (valorId == null) return;
+            if (valorId == null || valorId == DBNull.Value) return;
 
-            idProductoSeleccionado = Convert.ToInt32(valorId, CultureInfo.InvariantCulture);
-            txtNombre.Text = ValorCeldaPorPropiedad(fila, ColNombre)?.ToString() ?? string.Empty;
-            txtPrecio.Text = Convert.ToString(ValorCeldaPorPropiedad(fila, ColPrecio), CultureInfo.CurrentCulture) ?? string.Empty;
-            cmbCategoriasRegistro.Text = ValorCeldaPorPropiedad(fila, ColCategoria)?.ToString() ?? string.Empty;
+            _cargando = true;
+            try
+            {
+                idProductoSeleccionado = Convert.ToInt32(valorId, CultureInfo.InvariantCulture);
+                productoSeleccionadoInactivo = chkVerInhabilitados.Checked;
+                txtNombre.Text = ValorCeldaPorPropiedad(fila, ColNombre)?.ToString() ?? string.Empty;
+                txtPrecio.Text = Convert.ToString(ValorCeldaPorPropiedad(fila, ColPrecio), CultureInfo.CurrentCulture) ?? string.Empty;
+                cmbCategoriasRegistro.Text = ValorCeldaPorPropiedad(fila, ColCategoria)?.ToString() ?? string.Empty;
 
-            int stock = 0;
-            object? valorStock = ValorCeldaPorPropiedad(fila, ColStock);
-            if (valorStock != null && valorStock != DBNull.Value)
-                int.TryParse(Convert.ToString(valorStock, CultureInfo.InvariantCulture), out stock);
-            numStock.Value = Math.Min(100000, Math.Max(0, stock));
+                bool controlaStock = false;
+                object? valorControla = ValorCeldaPorPropiedad(fila, ColControlaStock);
+                if (valorControla != null && valorControla != DBNull.Value)
+                    controlaStock = Convert.ToInt32(valorControla, CultureInfo.InvariantCulture) == 1;
+                chkControlaStock.Checked = controlaStock;
+
+                int stock = 0;
+                object? valorStock = ValorCeldaPorPropiedad(fila, ColStock);
+                if (valorStock != null && valorStock != DBNull.Value)
+                    int.TryParse(Convert.ToString(valorStock, CultureInfo.InvariantCulture), out stock);
+                numStock.Value = Math.Min(numStock.Maximum, Math.Max(numStock.Minimum, controlaStock ? stock : 0));
+                numStock.Enabled = chkControlaStock.Checked && !productoSeleccionadoInactivo;
+            }
+            finally
+            {
+                _cargando = false;
+            }
+
+            AplicarModoProducto();
         }
 
         private void dgvProductos_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -934,11 +1041,17 @@ namespace Sistema_simple_de_empanadas
         {
             if (idProductoSeleccionado == 0)
             {
-                MessageBox.Show("Primero haz doble clic en un producto del catálogo en la pestaña 'Inventario y Categorías' para seleccionarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Primero haz clic en un producto del catálogo para seleccionarlo.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            DialogResult respuesta = MessageBox.Show("¿Seguro que quieres dejar de vender este producto?\n\nNo se borrará del historial de ventas, pero ya no aparecerá en la caja.", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (productoSeleccionadoInactivo)
+            {
+                ReactivarProductoSeleccionado();
+                return;
+            }
+
+            DialogResult respuesta = MessageBox.Show("¿Seguro que quieres inhabilitar este producto?\n\nNo se borrará del historial de ventas, pero ya no aparecerá en la caja.", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (respuesta != DialogResult.Yes) return;
 
             try
@@ -952,17 +1065,17 @@ namespace Sistema_simple_de_empanadas
                     cmd.ExecuteNonQuery();
                 }
 
-                MessageBox.Show("Producto dado de baja correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                Limpiar_Click(sender, e);
+                MessageBox.Show("Producto inhabilitado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LimpiarFormularioProducto();
                 CargarProductos();
             }
             catch (SqliteException)
             {
-                MostrarErrorBaseDatos("dar de baja el producto");
+                MostrarErrorBaseDatos("inhabilitar el producto");
             }
             catch (Exception)
             {
-                MessageBox.Show("Ocurrió un error al dar de baja el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Ocurrió un error al inhabilitar el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -1097,6 +1210,289 @@ namespace Sistema_simple_de_empanadas
             }
 
             return hayFilas;
+        }
+
+
+        private void chkControlaStock_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_cargando) return;
+            numStock.Enabled = chkControlaStock.Checked && !productoSeleccionadoInactivo;
+            if (!chkControlaStock.Checked) numStock.Value = 0;
+        }
+
+        private void chkVerInhabilitados_CheckedChanged(object sender, EventArgs e)
+        {
+            LimpiarFormularioProducto();
+            CargarProductos();
+        }
+
+        private void chkVerInhabilitadas_CheckedChanged(object sender, EventArgs e)
+        {
+            ActualizarInterfazCategorias();
+        }
+
+        private void dgvCatalogo_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= dgvCatalogo.Rows.Count) return;
+            AbrirProductoParaEdicion(dgvCatalogo.Rows[e.RowIndex]);
+        }
+
+        private void lstCategorias_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            ActualizarEstadoBotonCategoria();
+        }
+
+        private void btnInhabilitarCategoria_Click(object sender, EventArgs e)
+        {
+            string? categoriaSeleccionada = lstCategorias.SelectedItem?.ToString();
+            if (string.IsNullOrWhiteSpace(categoriaSeleccionada)) return;
+
+            if (chkVerInhabilitadas.Checked)
+            {
+                ReactivarCategoria(categoriaSeleccionada);
+                return;
+            }
+
+            DialogResult respuesta = MessageBox.Show(
+                "¿Seguro que deseas inhabilitar la categoría '" + categoriaSeleccionada + "'?\n\nNo se borrará del historial, pero ya no podrás asignarla a nuevos productos.",
+                "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (respuesta != DialogResult.Yes) return;
+
+            try
+            {
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
+                {
+                    con.Open();
+                    using (var cmdCount = new SqliteCommand("SELECT COUNT(*) FROM Productos WHERE TRIM(lower(Categoria)) = TRIM(lower(@nombre)) AND Activo = 1", con))
+                    {
+                        cmdCount.Parameters.AddWithValue("@nombre", categoriaSeleccionada);
+                        long activos = Convert.ToInt64(cmdCount.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
+                        if (activos > 0)
+                        {
+                            MessageBox.Show(
+                                "No se puede inhabilitar '" + categoriaSeleccionada + "' porque tiene " + activos.ToString(CultureInfo.InvariantCulture) + " producto(s) activo(s). Inhabilita o cambia de categoría esos productos primero.",
+                                "Acción no permitida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return;
+                        }
+                    }
+
+                    using (var cmd = new SqliteCommand("UPDATE Categorias SET Activo = 0 WHERE TRIM(lower(Nombre)) = TRIM(lower(@nombre))", con))
+                    {
+                        cmd.Parameters.AddWithValue("@nombre", categoriaSeleccionada);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+
+                MessageBox.Show("Categoría inhabilitada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ActualizarInterfazCategorias();
+                CargarProductos();
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("inhabilitar la categoría");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Ocurrió un error al inhabilitar la categoría.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ReactivarCategoria(string categoriaSeleccionada)
+        {
+            DialogResult respuesta = MessageBox.Show(
+                "¿Deseas reactivar la categoría '" + categoriaSeleccionada + "'?",
+                "Reactivar categoría", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (respuesta != DialogResult.Yes) return;
+
+            try
+            {
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
+                using (var cmd = new SqliteCommand("UPDATE Categorias SET Activo = 1 WHERE TRIM(lower(Nombre)) = TRIM(lower(@nombre))", con))
+                {
+                    cmd.Parameters.AddWithValue("@nombre", categoriaSeleccionada);
+                    con.Open();
+                    cmd.ExecuteNonQuery();
+                }
+                ActualizarInterfazCategorias();
+                CargarProductos();
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("reactivar la categoría");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Ocurrió un error al reactivar la categoría.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ActualizarEstadoBotonCategoria()
+        {
+            bool haySeleccion = lstCategorias.SelectedItem != null;
+            btnInhabilitarCategoria.Enabled = haySeleccion;
+            btnInhabilitarCategoria.Text = chkVerInhabilitadas.Checked ? "Reactivar Categoría" : "Inhabilitar Categoría";
+            if (chkVerInhabilitadas.Checked)
+                EstilosUI.ActualizarPaletaBoton(btnInhabilitarCategoria, EstilosUI.Verde, Color.White);
+            else
+                EstilosUI.ActualizarPaletaBoton(btnInhabilitarCategoria, EstilosUI.Rojo, Color.White);
+        }
+
+        private void AplicarModoProducto()
+        {
+            bool haySeleccion = idProductoSeleccionado != 0;
+            bool inactivo = haySeleccion && productoSeleccionadoInactivo;
+
+            btnGuardar.Enabled = !haySeleccion;
+            btnActualizar.Enabled = haySeleccion && !inactivo;
+            btnInhabilitar.Enabled = haySeleccion;
+            btnInhabilitar.Text = inactivo ? "Reactivar Producto" : "Inhabilitar Producto";
+
+            txtNombre.Enabled = !inactivo;
+            txtPrecio.Enabled = !inactivo;
+            cmbCategoriasRegistro.Enabled = !inactivo;
+            chkControlaStock.Enabled = !inactivo;
+            numStock.Enabled = chkControlaStock.Checked && !inactivo;
+
+            EstilosUI.ActualizarPaletaBoton(btnGuardar, EstilosUI.Azul, Color.White);
+            EstilosUI.ActualizarPaletaBoton(btnActualizar, EstilosUI.Azul, Color.White);
+            EstilosUI.ActualizarPaletaBoton(btnInhabilitar, inactivo ? EstilosUI.Verde : EstilosUI.Rojo, Color.White);
+        }
+
+        private static (int Id, string Nombre, bool Activo)? ObtenerProductoPorNombre(SqliteConnection con, string nombre)
+        {
+            using (var cmd = new SqliteCommand("SELECT Id, Nombre, Activo FROM Productos WHERE lower(Nombre) = lower(@nombre) LIMIT 1", con))
+            {
+                cmd.Parameters.AddWithValue("@nombre", nombre.Trim());
+                using (var reader = cmd.ExecuteReader())
+                {
+                    if (!reader.Read()) return null;
+                    return (
+                        Convert.ToInt32(reader["Id"], CultureInfo.InvariantCulture),
+                        reader["Nombre"].ToString() ?? nombre.Trim(),
+                        Convert.ToInt32(reader["Activo"], CultureInfo.InvariantCulture) == 1);
+                }
+            }
+        }
+
+        private static bool ReactivarProducto(
+            SqliteConnection con,
+            int idProducto,
+            string nombreProducto,
+            string categoriaProducto,
+            decimal? precio = null,
+            int? stock = null,
+            bool? controlaStock = null,
+            bool pedirConfirmacion = true)
+        {
+            string categoria = (categoriaProducto ?? string.Empty).Trim();
+            bool categoriaInhabilitada = false;
+
+            using (var cmdCat = new SqliteCommand(
+                "SELECT Activo FROM Categorias WHERE TRIM(lower(Nombre)) = TRIM(lower(@nombre)) LIMIT 1", con))
+            {
+                cmdCat.Parameters.AddWithValue("@nombre", categoria);
+                object? activo = cmdCat.ExecuteScalar();
+                if (activo != null && activo != DBNull.Value)
+                    categoriaInhabilitada = Convert.ToInt32(activo, CultureInfo.InvariantCulture) == 0;
+            }
+
+            if (categoriaInhabilitada)
+            {
+                DialogResult respuestaCategoria = MessageBox.Show(
+                    "La categoría '" + categoria + "' está inhabilitada. ¿Deseas reactivarla también para poder reactivar '" + nombreProducto + "'?",
+                    "Categoría inhabilitada", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (respuestaCategoria != DialogResult.Yes)
+                {
+                    MessageBox.Show(
+                        "El producto '" + nombreProducto + "' permanece inhabilitado porque requiere que su categoría esté activa.",
+                        "Reactivación cancelada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return false;
+                }
+            }
+            else if (pedirConfirmacion)
+            {
+                DialogResult respuesta = MessageBox.Show(
+                    "¿Deseas reactivar el producto '" + nombreProducto + "'?",
+                    "Reactivar producto", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (respuesta != DialogResult.Yes) return false;
+            }
+
+            bool actualizarDatos = precio.HasValue && stock.HasValue && controlaStock.HasValue;
+            using (var transaccion = con.BeginTransaction())
+            {
+                if (categoriaInhabilitada)
+                {
+                    using (var cmdActivarCat = new SqliteCommand(
+                        "UPDATE Categorias SET Activo = 1 WHERE TRIM(lower(Nombre)) = TRIM(lower(@nombre))", con, transaccion))
+                    {
+                        cmdActivarCat.Parameters.AddWithValue("@nombre", categoria);
+                        cmdActivarCat.ExecuteNonQuery();
+                    }
+                }
+
+                string sql = actualizarDatos
+                    ? "UPDATE Productos SET Nombre = @nombre, Precio = @precio, Categoria = @categoria, Stock = @stock, ControlaStock = @controlaStock, Activo = 1 WHERE Id = @id"
+                    : "UPDATE Productos SET Activo = 1 WHERE Id = @id";
+                using (var cmd = new SqliteCommand(sql, con, transaccion))
+                {
+                    cmd.Parameters.AddWithValue("@id", idProducto);
+                    if (actualizarDatos)
+                    {
+                        cmd.Parameters.AddWithValue("@nombre", nombreProducto);
+                        cmd.Parameters.AddWithValue("@precio", precio!.Value);
+                        cmd.Parameters.AddWithValue("@categoria", categoria);
+                        cmd.Parameters.AddWithValue("@stock", stock!.Value);
+                        cmd.Parameters.AddWithValue("@controlaStock", controlaStock!.Value ? 1 : 0);
+                    }
+                    cmd.ExecuteNonQuery();
+                }
+
+                transaccion.Commit();
+            }
+            return true;
+        }
+
+        private void ReactivarProductoSeleccionado()
+        {
+            if (idProductoSeleccionado == 0 || !productoSeleccionadoInactivo) return;
+
+            try
+            {
+                Conexion obj = new Conexion();
+                using (var con = obj.ObtenerConexion())
+                {
+                    con.Open();
+                    string nombre = txtNombre.Text.Trim();
+                    string categoria = string.Empty;
+                    using (var cmdLeer = new SqliteCommand("SELECT Nombre, Categoria FROM Productos WHERE Id = @id", con))
+                    {
+                        cmdLeer.Parameters.AddWithValue("@id", idProductoSeleccionado);
+                        using (var reader = cmdLeer.ExecuteReader())
+                        {
+                            if (!reader.Read()) return;
+                            nombre = reader["Nombre"].ToString() ?? nombre;
+                            categoria = reader["Categoria"].ToString() ?? string.Empty;
+                        }
+                    }
+
+                    if (ReactivarProducto(con, idProductoSeleccionado, nombre, categoria))
+                    {
+                        MessageBox.Show("Producto reactivado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        LimpiarFormularioProducto();
+                        CargarProductos();
+                    }
+                }
+            }
+            catch (SqliteException)
+            {
+                MostrarErrorBaseDatos("reactivar el producto");
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Ocurrió un error al reactivar el producto.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private static void MostrarErrorBaseDatos(string accion)

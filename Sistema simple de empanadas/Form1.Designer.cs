@@ -87,10 +87,13 @@ namespace Sistema_simple_de_empanadas
             btnActualizar = new Button();
             Limpiar = new Button();
             btnInhabilitar = new Button();
+            chkControlaStock = new CheckBox();
             tlpCatalogo = new TableLayoutPanel();
             pnlCatalogo = new Panel();
             tlpCatalogoContenido = new TableLayoutPanel();
+            pnlCatalogoHeader = new TableLayoutPanel();
             lblCatalogoTitulo = new Label();
+            chkVerInhabilitados = new CheckBox();
             dgvCatalogo = new DataGridView();
             IdCatalogo = new DataGridViewTextBoxColumn();
             NombreCatalogo = new DataGridViewTextBoxColumn();
@@ -100,12 +103,14 @@ namespace Sistema_simple_de_empanadas
             ControlaCatalogo = new DataGridViewTextBoxColumn();
             pnlCategoriasGestion = new Panel();
             tlpCategoriasContenido = new TableLayoutPanel();
+            pnlCategoriasHeader = new TableLayoutPanel();
             label2 = new Label();
+            chkVerInhabilitadas = new CheckBox();
             tlpCatGestion = new TableLayoutPanel();
             lstCategorias = new ListBox();
             tlpCatBotones = new TableLayoutPanel();
             btnAgregarCategoria = new Button();
-            lblAyudaCategorias = new Label();
+            btnInhabilitarCategoria = new Button();
             tabControl1.SuspendLayout();
             tabPuntoVenta.SuspendLayout();
             tlpVenta.SuspendLayout();
@@ -146,7 +151,8 @@ namespace Sistema_simple_de_empanadas
             tabControl1.Location = new Point(12, 12);
             tabControl1.Margin = new Padding(0);
             tabControl1.Name = "tabControl1";
-            tabControl1.Padding = new Point(16, 8);
+            tabControl1.Padding = new Point(16, 6);
+            tabControl1.SizeMode = TabSizeMode.Normal;
             tabControl1.SelectedIndex = 0;
             tabControl1.Size = new Size(1256, 696);
             tabControl1.TabIndex = 0;
@@ -869,25 +875,27 @@ namespace Sistema_simple_de_empanadas
             tlpForm.Controls.Add(cmbCategoriasRegistro, 0, 4);
             tlpForm.Controls.Add(lblPrecio, 0, 5);
             tlpForm.Controls.Add(txtPrecio, 0, 6);
-            tlpForm.Controls.Add(lblStock, 0, 7);
-            tlpForm.Controls.Add(numStock, 0, 8);
-            tlpForm.Controls.Add(btnGuardar, 0, 9);
-            tlpForm.Controls.Add(btnActualizar, 0, 10);
-            tlpForm.Controls.Add(Limpiar, 0, 11);
-            tlpForm.Controls.Add(btnInhabilitar, 0, 12);
+            tlpForm.Controls.Add(chkControlaStock, 0, 7);
+            tlpForm.Controls.Add(lblStock, 0, 8);
+            tlpForm.Controls.Add(numStock, 0, 9);
+            tlpForm.Controls.Add(btnGuardar, 0, 10);
+            tlpForm.Controls.Add(btnActualizar, 0, 11);
+            tlpForm.Controls.Add(Limpiar, 0, 12);
+            tlpForm.Controls.Add(btnInhabilitar, 0, 13);
             tlpForm.Dock = DockStyle.Fill;
             tlpForm.Location = new Point(16, 16);
             tlpForm.Margin = new Padding(0);
             tlpForm.Name = "tlpForm";
-            tlpForm.RowCount = 14;
+            tlpForm.RowCount = 15;
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
-            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
+            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
+            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
+            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
+            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
             tlpForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
@@ -916,7 +924,7 @@ namespace Sistema_simple_de_empanadas
             lblNombre.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblNombre.ForeColor = Color.FromArgb(15, 23, 42);
             lblNombre.Location = new Point(0, 30);
-            lblNombre.Margin = new Padding(0, 4, 0, 0);
+            lblNombre.Margin = new Padding(0, 3, 0, 4);
             lblNombre.Name = "lblNombre";
             lblNombre.Size = new Size(260, 14);
             lblNombre.TabIndex = 1;
@@ -931,7 +939,7 @@ namespace Sistema_simple_de_empanadas
             txtNombre.Font = new Font("Segoe UI", 10F);
             txtNombre.ForeColor = Color.FromArgb(15, 23, 42);
             txtNombre.Location = new Point(0, 46);
-            txtNombre.Margin = new Padding(0, 2, 0, 4);
+            txtNombre.Margin = new Padding(0, 0, 0, 4);
             txtNombre.Name = "txtNombre";
             txtNombre.Size = new Size(260, 25);
             txtNombre.TabIndex = 2;
@@ -942,7 +950,7 @@ namespace Sistema_simple_de_empanadas
             label1.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             label1.ForeColor = Color.FromArgb(15, 23, 42);
             label1.Location = new Point(0, 78);
-            label1.Margin = new Padding(0, 4, 0, 0);
+            label1.Margin = new Padding(0, 3, 0, 4);
             label1.Name = "label1";
             label1.Size = new Size(260, 14);
             label1.TabIndex = 3;
@@ -959,7 +967,7 @@ namespace Sistema_simple_de_empanadas
             cmbCategoriasRegistro.ForeColor = Color.FromArgb(15, 23, 42);
             cmbCategoriasRegistro.FormattingEnabled = true;
             cmbCategoriasRegistro.Location = new Point(0, 94);
-            cmbCategoriasRegistro.Margin = new Padding(0, 2, 0, 4);
+            cmbCategoriasRegistro.Margin = new Padding(0, 0, 0, 4);
             cmbCategoriasRegistro.Name = "cmbCategoriasRegistro";
             cmbCategoriasRegistro.Size = new Size(260, 25);
             cmbCategoriasRegistro.TabIndex = 4;
@@ -970,7 +978,7 @@ namespace Sistema_simple_de_empanadas
             lblPrecio.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblPrecio.ForeColor = Color.FromArgb(15, 23, 42);
             lblPrecio.Location = new Point(0, 126);
-            lblPrecio.Margin = new Padding(0, 4, 0, 0);
+            lblPrecio.Margin = new Padding(0, 3, 0, 4);
             lblPrecio.Name = "lblPrecio";
             lblPrecio.Size = new Size(260, 14);
             lblPrecio.TabIndex = 5;
@@ -985,21 +993,37 @@ namespace Sistema_simple_de_empanadas
             txtPrecio.Font = new Font("Segoe UI", 10F);
             txtPrecio.ForeColor = Color.FromArgb(15, 23, 42);
             txtPrecio.Location = new Point(0, 142);
-            txtPrecio.Margin = new Padding(0, 2, 0, 4);
+            txtPrecio.Margin = new Padding(0, 0, 0, 4);
             txtPrecio.Name = "txtPrecio";
             txtPrecio.Size = new Size(260, 25);
             txtPrecio.TabIndex = 6;
+            // 
+            // 
+            // chkControlaStock
+            // 
+            chkControlaStock.AutoSize = true;
+            chkControlaStock.Dock = DockStyle.Fill;
+            chkControlaStock.Font = new Font("Segoe UI", 9F);
+            chkControlaStock.ForeColor = Color.FromArgb(15, 23, 42);
+            chkControlaStock.Location = new Point(0, 170);
+            chkControlaStock.Margin = new Padding(0, 3, 0, 4);
+            chkControlaStock.Name = "chkControlaStock";
+            chkControlaStock.Size = new Size(260, 24);
+            chkControlaStock.TabIndex = 7;
+            chkControlaStock.Text = "Controlar stock";
+            chkControlaStock.UseVisualStyleBackColor = true;
+            chkControlaStock.CheckedChanged += chkControlaStock_CheckedChanged;
             // 
             // lblStock
             // 
             lblStock.Dock = DockStyle.Fill;
             lblStock.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblStock.ForeColor = Color.FromArgb(15, 23, 42);
-            lblStock.Location = new Point(0, 170);
-            lblStock.Margin = new Padding(0, 4, 0, 0);
+            lblStock.Location = new Point(0, 198);
+            lblStock.Margin = new Padding(0, 3, 0, 4);
             lblStock.Name = "lblStock";
-            lblStock.Size = new Size(260, 14);
-            lblStock.TabIndex = 7;
+            lblStock.Size = new Size(260, 15);
+            lblStock.TabIndex = 8;
             lblStock.Text = "Stock";
             lblStock.TextAlign = ContentAlignment.MiddleLeft;
             // 
@@ -1008,15 +1032,16 @@ namespace Sistema_simple_de_empanadas
             numStock.BackColor = Color.White;
             numStock.BorderStyle = BorderStyle.FixedSingle;
             numStock.Dock = DockStyle.Fill;
+            numStock.Enabled = false;
             numStock.Font = new Font("Segoe UI", 10F);
             numStock.ForeColor = Color.FromArgb(15, 23, 42);
-            numStock.Location = new Point(0, 186);
-            numStock.Margin = new Padding(0, 2, 0, 4);
+            numStock.Location = new Point(0, 216);
+            numStock.Margin = new Padding(0, 0, 0, 4);
             numStock.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             numStock.Minimum = new decimal(new int[] { 0, 0, 0, 0 });
             numStock.Name = "numStock";
             numStock.Size = new Size(260, 25);
-            numStock.TabIndex = 8;
+            numStock.TabIndex = 9;
             numStock.Value = new decimal(new int[] { 0, 0, 0, 0 });
             // 
             // btnGuardar
@@ -1057,10 +1082,11 @@ namespace Sistema_simple_de_empanadas
             // 
             // Limpiar
             // 
-            Limpiar.BackColor = Color.FromArgb(226, 232, 240);
+            Limpiar.BackColor = Color.FromArgb(216, 224, 234);
             Limpiar.Cursor = Cursors.Hand;
             Limpiar.Dock = DockStyle.Fill;
-            Limpiar.FlatAppearance.BorderSize = 0;
+            Limpiar.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            Limpiar.FlatAppearance.BorderSize = 1;
             Limpiar.FlatStyle = FlatStyle.Flat;
             Limpiar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             Limpiar.ForeColor = Color.FromArgb(71, 85, 105);
@@ -1125,30 +1151,62 @@ namespace Sistema_simple_de_empanadas
             tlpCatalogoContenido.BackColor = Color.White;
             tlpCatalogoContenido.ColumnCount = 1;
             tlpCatalogoContenido.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpCatalogoContenido.Controls.Add(lblCatalogoTitulo, 0, 0);
+            tlpCatalogoContenido.Controls.Add(pnlCatalogoHeader, 0, 0);
             tlpCatalogoContenido.Controls.Add(dgvCatalogo, 0, 1);
             tlpCatalogoContenido.Dock = DockStyle.Fill;
             tlpCatalogoContenido.Location = new Point(12, 12);
             tlpCatalogoContenido.Margin = new Padding(0);
             tlpCatalogoContenido.Name = "tlpCatalogoContenido";
             tlpCatalogoContenido.RowCount = 2;
-            tlpCatalogoContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpCatalogoContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
             tlpCatalogoContenido.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpCatalogoContenido.Size = new Size(900, 373);
             tlpCatalogoContenido.TabIndex = 0;
             // 
+            // pnlCatalogoHeader
+            // 
+            pnlCatalogoHeader.BackColor = Color.White;
+            pnlCatalogoHeader.ColumnCount = 2;
+            pnlCatalogoHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            pnlCatalogoHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            pnlCatalogoHeader.Controls.Add(lblCatalogoTitulo, 0, 0);
+            pnlCatalogoHeader.Controls.Add(chkVerInhabilitados, 1, 0);
+            pnlCatalogoHeader.Dock = DockStyle.Fill;
+            pnlCatalogoHeader.Location = new Point(0, 0);
+            pnlCatalogoHeader.Margin = new Padding(0);
+            pnlCatalogoHeader.Name = "pnlCatalogoHeader";
+            pnlCatalogoHeader.RowCount = 1;
+            pnlCatalogoHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            pnlCatalogoHeader.Size = new Size(900, 28);
+            pnlCatalogoHeader.TabIndex = 0;
+            // 
             // lblCatalogoTitulo
             // 
             lblCatalogoTitulo.Dock = DockStyle.Fill;
-            lblCatalogoTitulo.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblCatalogoTitulo.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             lblCatalogoTitulo.ForeColor = Color.FromArgb(15, 23, 42);
             lblCatalogoTitulo.Location = new Point(0, 0);
             lblCatalogoTitulo.Margin = new Padding(0);
             lblCatalogoTitulo.Name = "lblCatalogoTitulo";
-            lblCatalogoTitulo.Size = new Size(900, 24);
+            lblCatalogoTitulo.Size = new Size(750, 28);
             lblCatalogoTitulo.TabIndex = 0;
-            lblCatalogoTitulo.Text = "Catálogo de productos (doble clic para editar)";
+            lblCatalogoTitulo.Text = "Catálogo de productos (clic para editar)";
             lblCatalogoTitulo.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // chkVerInhabilitados
+            // 
+            chkVerInhabilitados.Anchor = AnchorStyles.Right;
+            chkVerInhabilitados.AutoSize = true;
+            chkVerInhabilitados.Font = new Font("Segoe UI", 9F);
+            chkVerInhabilitados.ForeColor = Color.FromArgb(71, 85, 105);
+            chkVerInhabilitados.Location = new Point(774, 4);
+            chkVerInhabilitados.Margin = new Padding(0);
+            chkVerInhabilitados.Name = "chkVerInhabilitados";
+            chkVerInhabilitados.Size = new Size(112, 19);
+            chkVerInhabilitados.TabIndex = 1;
+            chkVerInhabilitados.Text = "Ver inhabilitados";
+            chkVerInhabilitados.UseVisualStyleBackColor = true;
+            chkVerInhabilitados.CheckedChanged += chkVerInhabilitados_CheckedChanged;
             // 
             // dgvCatalogo
             // 
@@ -1172,7 +1230,7 @@ namespace Sistema_simple_de_empanadas
             dgvCatalogo.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvCatalogo.Size = new Size(900, 343);
             dgvCatalogo.TabIndex = 1;
-            dgvCatalogo.CellDoubleClick += dgvCatalogo_CellDoubleClick;
+            dgvCatalogo.CellClick += dgvCatalogo_CellClick;
             // 
             // IdCatalogo
             // 
@@ -1252,30 +1310,62 @@ namespace Sistema_simple_de_empanadas
             tlpCategoriasContenido.BackColor = Color.White;
             tlpCategoriasContenido.ColumnCount = 1;
             tlpCategoriasContenido.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpCategoriasContenido.Controls.Add(label2, 0, 0);
+            tlpCategoriasContenido.Controls.Add(pnlCategoriasHeader, 0, 0);
             tlpCategoriasContenido.Controls.Add(tlpCatGestion, 0, 1);
             tlpCategoriasContenido.Dock = DockStyle.Fill;
             tlpCategoriasContenido.Location = new Point(12, 12);
             tlpCategoriasContenido.Margin = new Padding(0);
             tlpCategoriasContenido.Name = "tlpCategoriasContenido";
             tlpCategoriasContenido.RowCount = 2;
-            tlpCategoriasContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpCategoriasContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
             tlpCategoriasContenido.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpCategoriasContenido.Size = new Size(900, 197);
             tlpCategoriasContenido.TabIndex = 0;
             // 
+            // pnlCategoriasHeader
+            // 
+            pnlCategoriasHeader.BackColor = Color.White;
+            pnlCategoriasHeader.ColumnCount = 2;
+            pnlCategoriasHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            pnlCategoriasHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            pnlCategoriasHeader.Controls.Add(label2, 0, 0);
+            pnlCategoriasHeader.Controls.Add(chkVerInhabilitadas, 1, 0);
+            pnlCategoriasHeader.Dock = DockStyle.Fill;
+            pnlCategoriasHeader.Location = new Point(0, 0);
+            pnlCategoriasHeader.Margin = new Padding(0);
+            pnlCategoriasHeader.Name = "pnlCategoriasHeader";
+            pnlCategoriasHeader.RowCount = 1;
+            pnlCategoriasHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            pnlCategoriasHeader.Size = new Size(900, 28);
+            pnlCategoriasHeader.TabIndex = 0;
+            // 
             // label2
             // 
             label2.Dock = DockStyle.Fill;
-            label2.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            label2.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             label2.ForeColor = Color.FromArgb(15, 23, 42);
             label2.Location = new Point(0, 0);
-            label2.Margin = new Padding(0);
+            label2.Margin = new Padding(0, 0, 0, 4);
             label2.Name = "label2";
-            label2.Size = new Size(900, 24);
+            label2.Size = new Size(750, 28);
             label2.TabIndex = 0;
             label2.Text = "Categorías Existentes";
             label2.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // chkVerInhabilitadas
+            // 
+            chkVerInhabilitadas.Anchor = AnchorStyles.Right;
+            chkVerInhabilitadas.AutoSize = true;
+            chkVerInhabilitadas.Font = new Font("Segoe UI", 9F);
+            chkVerInhabilitadas.ForeColor = Color.FromArgb(71, 85, 105);
+            chkVerInhabilitadas.Location = new Point(768, 4);
+            chkVerInhabilitadas.Margin = new Padding(0);
+            chkVerInhabilitadas.Name = "chkVerInhabilitadas";
+            chkVerInhabilitadas.Size = new Size(118, 19);
+            chkVerInhabilitadas.TabIndex = 1;
+            chkVerInhabilitadas.Text = "Ver inhabilitadas";
+            chkVerInhabilitadas.UseVisualStyleBackColor = true;
+            chkVerInhabilitadas.CheckedChanged += chkVerInhabilitadas_CheckedChanged;
             // 
             // tlpCatGestion
             // 
@@ -1308,7 +1398,7 @@ namespace Sistema_simple_de_empanadas
             lstCategorias.Name = "lstCategorias";
             lstCategorias.Size = new Size(692, 167);
             lstCategorias.TabIndex = 1;
-            lstCategorias.DoubleClick += lstCategorias_DoubleClick;
+            lstCategorias.SelectedIndexChanged += lstCategorias_SelectedIndexChanged;
             // 
             // tlpCatBotones
             // 
@@ -1316,14 +1406,15 @@ namespace Sistema_simple_de_empanadas
             tlpCatBotones.ColumnCount = 1;
             tlpCatBotones.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpCatBotones.Controls.Add(btnAgregarCategoria, 0, 0);
-            tlpCatBotones.Controls.Add(lblAyudaCategorias, 0, 1);
+            tlpCatBotones.Controls.Add(btnAgregarCategoria, 0, 0);
+            tlpCatBotones.Controls.Add(btnInhabilitarCategoria, 0, 1);
             tlpCatBotones.Dock = DockStyle.Fill;
             tlpCatBotones.Location = new Point(700, 0);
             tlpCatBotones.Margin = new Padding(0);
             tlpCatBotones.Name = "tlpCatBotones";
             tlpCatBotones.RowCount = 3;
             tlpCatBotones.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
-            tlpCatBotones.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tlpCatBotones.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
             tlpCatBotones.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpCatBotones.Size = new Size(200, 167);
             tlpCatBotones.TabIndex = 2;
@@ -1346,18 +1437,24 @@ namespace Sistema_simple_de_empanadas
             btnAgregarCategoria.UseVisualStyleBackColor = false;
             btnAgregarCategoria.Click += btnAgregarCategoria_Click;
             // 
-            // lblAyudaCategorias
+            // btnInhabilitarCategoria
             // 
-            lblAyudaCategorias.Dock = DockStyle.Fill;
-            lblAyudaCategorias.Font = new Font("Segoe UI", 8F);
-            lblAyudaCategorias.ForeColor = Color.FromArgb(71, 85, 105);
-            lblAyudaCategorias.Location = new Point(0, 46);
-            lblAyudaCategorias.Margin = new Padding(0, 8, 0, 0);
-            lblAyudaCategorias.Name = "lblAyudaCategorias";
-            lblAyudaCategorias.Size = new Size(200, 20);
-            lblAyudaCategorias.TabIndex = 3;
-            lblAyudaCategorias.Text = "Doble clic para inhabilitar";
-            lblAyudaCategorias.TextAlign = ContentAlignment.MiddleLeft;
+            btnInhabilitarCategoria.BackColor = Color.FromArgb(220, 38, 38);
+            btnInhabilitarCategoria.Cursor = Cursors.Hand;
+            btnInhabilitarCategoria.Dock = DockStyle.Fill;
+            btnInhabilitarCategoria.Enabled = false;
+            btnInhabilitarCategoria.FlatAppearance.BorderSize = 0;
+            btnInhabilitarCategoria.FlatStyle = FlatStyle.Flat;
+            btnInhabilitarCategoria.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnInhabilitarCategoria.ForeColor = Color.White;
+            btnInhabilitarCategoria.Location = new Point(0, 44);
+            btnInhabilitarCategoria.Margin = new Padding(0, 6, 0, 0);
+            btnInhabilitarCategoria.Name = "btnInhabilitarCategoria";
+            btnInhabilitarCategoria.Size = new Size(200, 34);
+            btnInhabilitarCategoria.TabIndex = 3;
+            btnInhabilitarCategoria.Text = "Inhabilitar Categoría";
+            btnInhabilitarCategoria.UseVisualStyleBackColor = false;
+            btnInhabilitarCategoria.Click += btnInhabilitarCategoria_Click;
             // 
             // Form1
             // 
@@ -1469,10 +1566,13 @@ namespace Sistema_simple_de_empanadas
         private Button btnActualizar;
         private Button Limpiar;
         private Button btnInhabilitar;
+        private CheckBox chkControlaStock;
         private TableLayoutPanel tlpCatalogo;
         private Panel pnlCatalogo;
         private TableLayoutPanel tlpCatalogoContenido;
+        private TableLayoutPanel pnlCatalogoHeader;
         private Label lblCatalogoTitulo;
+        private CheckBox chkVerInhabilitados;
         private DataGridView dgvCatalogo;
         private DataGridViewTextBoxColumn IdCatalogo;
         private DataGridViewTextBoxColumn NombreCatalogo;
@@ -1482,11 +1582,13 @@ namespace Sistema_simple_de_empanadas
         private DataGridViewTextBoxColumn ControlaCatalogo;
         private Panel pnlCategoriasGestion;
         private TableLayoutPanel tlpCategoriasContenido;
+        private TableLayoutPanel pnlCategoriasHeader;
         private Label label2;
+        private CheckBox chkVerInhabilitadas;
         private TableLayoutPanel tlpCatGestion;
         private ListBox lstCategorias;
         private TableLayoutPanel tlpCatBotones;
         private Button btnAgregarCategoria;
-        private Label lblAyudaCategorias;
+        private Button btnInhabilitarCategoria;
     }
 }

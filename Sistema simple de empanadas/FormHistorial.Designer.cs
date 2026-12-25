@@ -34,6 +34,7 @@ namespace Sistema_simple_de_empanadas
             pnlDetalle = new Panel();
             tlpDetalleContenido = new TableLayoutPanel();
             lblTituloDetalle = new Label();
+            lblPagoDetalle = new Label();
             dgvDetalles = new DataGridView();
             pnlBotones = new Panel();
             btnCerrar = new Button();
@@ -65,7 +66,7 @@ namespace Sistema_simple_de_empanadas
             tlpPrincipal.Name = "tlpPrincipal";
             tlpPrincipal.RowCount = 4;
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
-            tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+            tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpPrincipal.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
             tlpPrincipal.Size = new Size(976, 536);
@@ -176,7 +177,7 @@ namespace Sistema_simple_de_empanadas
             pnlResumen.Margin = new Padding(0, 0, 0, 10);
             pnlResumen.Name = "pnlResumen";
             pnlResumen.Padding = new Padding(12);
-            pnlResumen.Size = new Size(976, 48);
+            pnlResumen.Size = new Size(976, 56);
             pnlResumen.TabIndex = 0;
             // 
             // lblResumen
@@ -185,9 +186,9 @@ namespace Sistema_simple_de_empanadas
             lblResumen.Dock = DockStyle.Fill;
             lblResumen.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblResumen.ForeColor = Color.FromArgb(15, 23, 42);
-            lblResumen.Location = new Point(12, 10);
+            lblResumen.Location = new Point(12, 8);
             lblResumen.Name = "lblResumen";
-            lblResumen.Size = new Size(952, 28);
+            lblResumen.Size = new Size(952, 40);
             lblResumen.TabIndex = 0;
             lblResumen.Text = "Ventas listadas: 0   |   Total: RD$ 0.00";
             lblResumen.TextAlign = ContentAlignment.MiddleLeft;
@@ -293,13 +294,15 @@ namespace Sistema_simple_de_empanadas
             tlpDetalleContenido.ColumnCount = 1;
             tlpDetalleContenido.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpDetalleContenido.Controls.Add(lblTituloDetalle, 0, 0);
-            tlpDetalleContenido.Controls.Add(dgvDetalles, 0, 1);
+            tlpDetalleContenido.Controls.Add(lblPagoDetalle, 0, 1);
+            tlpDetalleContenido.Controls.Add(dgvDetalles, 0, 2);
             tlpDetalleContenido.Dock = DockStyle.Fill;
             tlpDetalleContenido.Location = new Point(12, 12);
             tlpDetalleContenido.Margin = new Padding(0);
             tlpDetalleContenido.Name = "tlpDetalleContenido";
-            tlpDetalleContenido.RowCount = 2;
+            tlpDetalleContenido.RowCount = 3;
             tlpDetalleContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpDetalleContenido.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
             tlpDetalleContenido.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpDetalleContenido.Size = new Size(386, 410);
             tlpDetalleContenido.TabIndex = 0;
@@ -318,6 +321,19 @@ namespace Sistema_simple_de_empanadas
             lblTituloDetalle.Text = "Detalle de la venta";
             lblTituloDetalle.TextAlign = ContentAlignment.MiddleLeft;
             // 
+            // lblPagoDetalle
+            // 
+            lblPagoDetalle.AutoSize = false;
+            lblPagoDetalle.Dock = DockStyle.Fill;
+            lblPagoDetalle.Font = new Font("Segoe UI", 8.75F);
+            lblPagoDetalle.ForeColor = Color.FromArgb(71, 85, 105);
+            lblPagoDetalle.Location = new Point(0, 24);
+            lblPagoDetalle.Margin = new Padding(0);
+            lblPagoDetalle.Name = "lblPagoDetalle";
+            lblPagoDetalle.Size = new Size(386, 40);
+            lblPagoDetalle.TabIndex = 1;
+            lblPagoDetalle.Text = "";
+            lblPagoDetalle.TextAlign = ContentAlignment.MiddleLeft;
             // dgvDetalles
             // 
             dgvDetalles.AllowUserToAddRows = false;
@@ -330,14 +346,15 @@ namespace Sistema_simple_de_empanadas
             dgvDetalles.Dock = DockStyle.Fill;
             dgvDetalles.EnableHeadersVisualStyles = false;
             dgvDetalles.GridColor = Color.FromArgb(229, 231, 235);
-            dgvDetalles.Location = new Point(0, 30);
+            dgvDetalles.Location = new Point(0, 70);
             dgvDetalles.Margin = new Padding(0, 6, 0, 0);
             dgvDetalles.Name = "dgvDetalles";
             dgvDetalles.ReadOnly = true;
             dgvDetalles.RowHeadersVisible = false;
             dgvDetalles.RowTemplate.Height = 36;
+            dgvDetalles.ScrollBars = ScrollBars.Vertical;
             dgvDetalles.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvDetalles.Size = new Size(386, 380);
+            dgvDetalles.Size = new Size(386, 340);
             dgvDetalles.TabIndex = 1;
             // 
             // pnlBotones
@@ -415,6 +432,7 @@ namespace Sistema_simple_de_empanadas
         private Panel pnlDetalle;
         private TableLayoutPanel tlpDetalleContenido;
         private Label lblTituloDetalle;
+        private Label lblPagoDetalle;
         private DataGridView dgvDetalles;
         private Panel pnlBotones;
         private Button btnCerrar;

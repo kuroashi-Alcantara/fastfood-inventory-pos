@@ -123,6 +123,13 @@ namespace Sistema_simple_de_empanadas
                 LimpiarDetalle();
                 EstilosUI.AplicarGrid(dgvVentas);
                 ConfigurarColumnasVentas();
+                if (dgvVentas.Rows.Count > 0)
+                {
+                    dgvVentas.ClearSelection();
+                    dgvVentas.Rows[0].Selected = true;
+                    string? idVenta = dgvVentas.Rows[0].Cells["Id"].Value?.ToString();
+                    if (!string.IsNullOrWhiteSpace(idVenta)) CargarDetalle(idVenta);
+                }
 
                 decimal totalListado = 0;
                 decimal efectivo = 0, transferencia = 0, tarjeta = 0;
@@ -196,6 +203,7 @@ namespace Sistema_simple_de_empanadas
         {
             dgvDetalles.DataSource = null;
             lblTituloDetalle.Text = "Detalle de la venta";
+            lblPagoDetalle.Text = "";
         }
 
         private void CargarDetalle(string idVenta)
@@ -204,11 +212,27 @@ namespace Sistema_simple_de_empanadas
             {
                 Conexion obj = new Conexion();
                 DataTable dt = new DataTable();
+                string metodoPago = "Efectivo";
+                decimal montoRecibido = 0;
+                decimal devuelta = 0;
                 using (var con = obj.ObtenerConexion())
                 {
                     con.Open();
-                    string sql = "SELECT Producto, PrecioCobrado, Cantidad FROM DetalleVenta WHERE VentaId = @id";
+                    using (var cmdVenta = new SqliteCommand("SELECT COALESCE(MetodoPago,'Efectivo') AS MetodoPago, COALESCE(MontoRecibido,0) AS MontoRecibido, COALESCE(Devuelta,0) AS Devuelta FROM Ventas WHERE Id = @id", con))
+                    {
+                        cmdVenta.Parameters.AddWithValue("@id", idVenta);
+                        using (var rv = cmdVenta.ExecuteReader())
+                        {
+                            if (rv.Read())
+                            {
+                                metodoPago = rv["MetodoPago"]?.ToString() ?? "Efectivo";
+                                montoRecibido = rv["MontoRecibido"] == DBNull.Value ? 0 : Convert.ToDecimal(rv["MontoRecibido"], CultureInfo.InvariantCulture);
+                                devuelta = rv["Devuelta"] == DBNull.Value ? 0 : Convert.ToDecimal(rv["Devuelta"], CultureInfo.InvariantCulture);
+                            }
+                        }
+                    }
 
+                    string sql = "SELECT Producto, PrecioCobrado, Cantidad FROM DetalleVenta WHERE VentaId = @id";
                     using (var cmd = new SqliteCommand(sql, con))
                     {
                         cmd.Parameters.AddWithValue("@id", idVenta);
@@ -233,13 +257,18 @@ namespace Sistema_simple_de_empanadas
 
                 dgvDetalles.DataSource = dt;
                 lblTituloDetalle.Text = "Detalle de la venta #" + idVenta;
+                if (string.Equals(metodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase))
+                    lblPagoDetalle.Text = "Método: Efectivo\nRecibido: " + EstilosUI.FormatearMoneda(montoRecibido) + " | Devuelta: " + EstilosUI.FormatearMoneda(devuelta);
+                else
+                    lblPagoDetalle.Text = "Método: " + metodoPago;
                 EstilosUI.AplicarGrid(dgvDetalles);
+                dgvDetalles.ScrollBars = ScrollBars.Vertical;
                 if (dgvDetalles.Columns.Contains("Producto"))
                 {
                     dgvDetalles.Columns["Producto"].HeaderText = "Producto";
                     dgvDetalles.Columns["Producto"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                     dgvDetalles.Columns["Producto"].FillWeight = 42F;
-                    dgvDetalles.Columns["Producto"].MinimumWidth = 90;
+                    dgvDetalles.Columns["Producto"].MinimumWidth = 70;
                 }
                 if (dgvDetalles.Columns.Contains("PrecioCobrado"))
                 {
@@ -248,8 +277,8 @@ namespace Sistema_simple_de_empanadas
                     dgvDetalles.Columns["PrecioCobrado"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                     dgvDetalles.Columns["PrecioCobrado"].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
                     dgvDetalles.Columns["PrecioCobrado"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                    dgvDetalles.Columns["PrecioCobrado"].FillWeight = 24F;
-                    dgvDetalles.Columns["PrecioCobrado"].MinimumWidth = 86;
+                    dgvDetalles.Columns["PrecioCobrado"].FillWeight = 22F;
+                    dgvDetalles.Columns["PrecioCobrado"].MinimumWidth = 70;
                 }
                 if (dgvDetalles.Columns.Contains("Cantidad"))
                 {
@@ -258,7 +287,7 @@ namespace Sistema_simple_de_empanadas
                     dgvDetalles.Columns["Cantidad"].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     dgvDetalles.Columns["Cantidad"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                     dgvDetalles.Columns["Cantidad"].FillWeight = 14F;
-                    dgvDetalles.Columns["Cantidad"].MinimumWidth = 68;
+                    dgvDetalles.Columns["Cantidad"].MinimumWidth = 54;
                 }
                 if (dgvDetalles.Columns.Contains("Subtotal"))
                 {
@@ -267,8 +296,8 @@ namespace Sistema_simple_de_empanadas
                     dgvDetalles.Columns["Subtotal"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                     dgvDetalles.Columns["Subtotal"].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
                     dgvDetalles.Columns["Subtotal"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                    dgvDetalles.Columns["Subtotal"].FillWeight = 20F;
-                    dgvDetalles.Columns["Subtotal"].MinimumWidth = 86;
+                    dgvDetalles.Columns["Subtotal"].FillWeight = 22F;
+                    dgvDetalles.Columns["Subtotal"].MinimumWidth = 70;
                 }
             }
             catch (SqliteException)

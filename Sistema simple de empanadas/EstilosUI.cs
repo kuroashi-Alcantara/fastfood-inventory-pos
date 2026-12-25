@@ -114,10 +114,24 @@ namespace Sistema_simple_de_empanadas
                     break;
                 case "lblPeriodo":
                 case "lblreporte":
-                case "lblAyudaCategorias":
                 case "lblHintEfectivo":
                     etiqueta.Font = Fuente(8F);
                     etiqueta.ForeColor = TextoSecundario;
+                    etiqueta.TextAlign = ContentAlignment.MiddleLeft;
+                    break;
+                case "lblFormularioTitulo":
+                case "lblCatalogoTitulo":
+                case "label2":
+                    etiqueta.Font = Fuente(11F, FontStyle.Bold);
+                    etiqueta.ForeColor = Texto;
+                    etiqueta.TextAlign = ContentAlignment.MiddleLeft;
+                    break;
+                case "lblNombre":
+                case "label1":
+                case "lblPrecio":
+                case "lblStock":
+                    etiqueta.Font = Fuente(9F, FontStyle.Bold);
+                    etiqueta.ForeColor = Texto;
                     etiqueta.TextAlign = ContentAlignment.MiddleLeft;
                     break;
                 default:
@@ -169,6 +183,10 @@ namespace Sistema_simple_de_empanadas
                 case "btnHistorial":
                     fondo = Pizarra;
                     texto = Tarjeta;
+                    break;
+                case "Limpiar":
+                    fondo = Color.FromArgb(0xD8, 0xE0, 0xEA);
+                    texto = TextoSecundario;
                     break;
                 default:
                     fondo = GrisClaro;
@@ -250,7 +268,15 @@ namespace Sistema_simple_de_empanadas
             boton.Tag = new PaletaBoton(fondo, colorTexto);
             boton.UseVisualStyleBackColor = false;
             boton.FlatStyle = FlatStyle.Flat;
-            boton.FlatAppearance.BorderSize = 0;
+            if (boton.Name == "Limpiar")
+            {
+                boton.FlatAppearance.BorderSize = 1;
+                boton.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
+            }
+            else
+            {
+                boton.FlatAppearance.BorderSize = 0;
+            }
             boton.BackColor = fondo;
             boton.ForeColor = colorTexto;
             boton.Font = Fuente(tamano, negrita ? FontStyle.Bold : FontStyle.Regular);
@@ -265,6 +291,24 @@ namespace Sistema_simple_de_empanadas
             boton.MouseLeave -= Boton_MouseLeave;
             boton.MouseLeave += Boton_MouseLeave;
             if (!boton.Enabled) Boton_EnabledChanged(boton, EventArgs.Empty);
+        }
+
+        public static void ActualizarPaletaBoton(Button boton, Color fondo, Color? texto = null)
+        {
+            Color colorTexto = texto ?? Tarjeta;
+            boton.Tag = new PaletaBoton(fondo, colorTexto);
+            if (boton.Enabled)
+            {
+                boton.BackColor = fondo;
+                boton.ForeColor = colorTexto;
+                boton.Cursor = Cursors.Hand;
+            }
+            else
+            {
+                boton.BackColor = GrisClaro;
+                boton.ForeColor = TextoDeshabilitado;
+                boton.Cursor = Cursors.Default;
+            }
         }
 
         private static PaletaBoton? ObtenerPaleta(Button boton) => boton.Tag as PaletaBoton;
