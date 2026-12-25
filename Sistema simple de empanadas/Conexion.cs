@@ -1,20 +1,33 @@
 using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Sistema_simple_de_empanadas
 {
     public class Conexion
     {
-        private string cadenaConexion = "Data Source=empanaderia.db";
+        private const string NombreBaseDeDatos = "empanaderia.db";
+
+        public static readonly string RutaDirectorioBaseDeDatos = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "FastFoodPOS");
+
+        public static readonly string RutaBaseDeDatos = Path.Combine(RutaDirectorioBaseDeDatos, NombreBaseDeDatos);
+
+        private static readonly string cadenaConexion = CrearCadenaConexion(RutaBaseDeDatos);
 
         public SqliteConnection ObtenerConexion()
         {
+            AsegurarDirectorioBaseDeDatos();
             return new SqliteConnection(cadenaConexion);
         }
 
         public void InicializarBaseDeDatos()
         {
+            AsegurarDirectorioBaseDeDatos();
+            MigrarBaseDeDatosAnterior();
+
             using (var conexion = ObtenerConexion())
             {
                 conexion.Open();
@@ -68,6 +81,86 @@ namespace Sistema_simple_de_empanadas
                 AsegurarColumna(conexion, "Ventas", "MetodoPago", "MetodoPago TEXT NOT NULL DEFAULT 'Efectivo'");
                 AsegurarColumna(conexion, "Ventas", "MontoRecibido", "MontoRecibido DECIMAL(10,2)");
                 AsegurarColumna(conexion, "Ventas", "Devuelta", "Devuelta DECIMAL(10,2) DEFAULT 0");
+            }
+        }
+
+        private static string CrearCadenaConexion(string ruta)
+        {
+            return new SqliteConnectionStringBuilder { DataSource = ruta }.ToString();
+        }
+
+        private static void AsegurarDirectorioBaseDeDatos()
+        {
+            Directory.CreateDirectory(RutaDirectorioBaseDeDatos);
+        }
+
+        private static void MigrarBaseDeDatosAnterior()
+        {
+            if (File.Exists(RutaBaseDeDatos)) return;
+
+            string[] candidatos = { AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+            var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string directorio in candidatos)
+            {
+                if (string.IsNullOrWhiteSpace(directorio)) continue;
+                string rutaAnterior = Path.GetFullPath(Path.Combine(directorio, NombreBaseDeDatos));
+                if (string.Equals(rutaAnterior, RutaBaseDeDatos, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!vistos.Add(rutaAnterior)) continue;
+                if (!File.Exists(rutaAnterior)) continue;
+
+                string rutaTemporal = RutaBaseDeDatos + ".migrando.tmp";
+                EliminarArchivoTemporal(rutaTemporal);
+
+                var constructorOrigen = new SqliteConnectionStringBuilder
+                {
+                    DataSource = rutaAnterior,
+                    Mode = SqliteOpenMode.ReadWrite,
+                    Pooling = false
+                };
+                var constructorDestino = new SqliteConnectionStringBuilder
+                {
+                    DataSource = rutaTemporal,
+                    Mode = SqliteOpenMode.ReadWriteCreate,
+                    Pooling = false
+                };
+
+                try
+                {
+                    using (var origen = new SqliteConnection(constructorOrigen.ToString()))
+                    using (var destino = new SqliteConnection(constructorDestino.ToString()))
+                    {
+                        origen.Open();
+                        destino.Open();
+                        origen.BackupDatabase(destino);
+                        origen.Close();
+                        destino.Close();
+                        SqliteConnection.ClearPool(destino);
+                        SqliteConnection.ClearPool(origen);
+                    }
+
+                    File.Move(rutaTemporal, RutaBaseDeDatos);
+                    return;
+                }
+                catch
+                {
+                    EliminarArchivoTemporal(rutaTemporal);
+                    throw;
+                }
+            }
+        }
+
+        private static void EliminarArchivoTemporal(string rutaTemporal)
+        {
+            string[] rutas = { rutaTemporal, rutaTemporal + "-wal", rutaTemporal + "-shm", rutaTemporal + "-journal" };
+            foreach (string ruta in rutas)
+            {
+                try
+                {
+                    if (File.Exists(ruta)) File.Delete(ruta);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
 
