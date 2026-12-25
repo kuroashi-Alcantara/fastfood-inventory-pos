@@ -14,11 +14,8 @@ Es una aplicación de escritorio de una sola máquina respaldada por un archivo 
 
 ## Capturas de pantalla
 
-Los espacios están listos; coloca los PNG en `docs/screenshots/` para que se rendericen.
-
 | Punto de Venta | Inventario y Categorías | Historial de Ventas |
 | --- | --- | --- |
-| [POS](docs/screenshots/pos.png) | [Inventario y Categorías](docs/screenshots/inventory.png) | [Historial de Ventas](docs/screenshots/history.png) |
 | ![POS](docs/screenshots/pos.png) | ![Inventario y Categorías](docs/screenshots/inventory.png) | ![Historial de Ventas](docs/screenshots/history.png) |
 
 ## Funcionalidades principales

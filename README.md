@@ -14,11 +14,8 @@ It is a single-machine desktop application backed by a local SQLite file (`empan
 
 ## Screenshots
 
-Screenshot slots are ready; drop the PNG files into `docs/screenshots/` to render them.
-
 | Point of Sale | Inventory & Categories | Sales History |
 | --- | --- | --- |
-| [POS](docs/screenshots/pos.png) | [Inventory & Categories](docs/screenshots/inventory.png) | [Sales History](docs/screenshots/history.png) |
 | ![POS](docs/screenshots/pos.png) | ![Inventory & Categories](docs/screenshots/inventory.png) | ![Sales History](docs/screenshots/history.png) |
 
 ## Key Features
