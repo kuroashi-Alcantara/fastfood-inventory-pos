@@ -26,7 +26,8 @@ namespace Sistema_simple_de_empanadas
                         Categoria TEXT,
                         Precio DECIMAL(10,2),
                         Stock INTEGER DEFAULT 0,
-                        Activo INTEGER DEFAULT 1
+                        Activo INTEGER DEFAULT 1,
+                        ControlaStock INTEGER NOT NULL DEFAULT 0
                     );
 
                     CREATE TABLE IF NOT EXISTS Categorias (
@@ -56,13 +57,21 @@ namespace Sistema_simple_de_empanadas
                 }
 
                 AsegurarColumna(conexion, "Productos", "Stock", "Stock INTEGER DEFAULT 0");
+                bool controlaStockNuevo = AsegurarColumna(conexion, "Productos", "ControlaStock", "ControlaStock INTEGER NOT NULL DEFAULT 0");
+                if (controlaStockNuevo)
+                {
+                    using (var actualizar = new SqliteCommand("UPDATE Productos SET ControlaStock = 1 WHERE Stock > 0;", conexion))
+                    {
+                        actualizar.ExecuteNonQuery();
+                    }
+                }
                 AsegurarColumna(conexion, "Ventas", "MetodoPago", "MetodoPago TEXT NOT NULL DEFAULT 'Efectivo'");
                 AsegurarColumna(conexion, "Ventas", "MontoRecibido", "MontoRecibido DECIMAL(10,2)");
                 AsegurarColumna(conexion, "Ventas", "Devuelta", "Devuelta DECIMAL(10,2) DEFAULT 0");
             }
         }
 
-        private static void AsegurarColumna(SqliteConnection conexion, string tabla, string columna, string definicion)
+        private static bool AsegurarColumna(SqliteConnection conexion, string tabla, string columna, string definicion)
         {
             var existentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var pragma = new SqliteCommand($"PRAGMA table_info({tabla});", conexion))
@@ -74,12 +83,13 @@ namespace Sistema_simple_de_empanadas
                 }
             }
 
-            if (existentes.Contains(columna)) return;
+            if (existentes.Contains(columna)) return false;
 
             using (var alter = new SqliteCommand($"ALTER TABLE {tabla} ADD COLUMN {definicion};", conexion))
             {
                 alter.ExecuteNonQuery();
             }
+            return true;
         }
     }
 }

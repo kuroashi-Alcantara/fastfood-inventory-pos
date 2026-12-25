@@ -45,6 +45,7 @@ namespace Sistema_simple_de_empanadas
             Categoria = new DataGridViewTextBoxColumn();
             Precio = new DataGridViewTextBoxColumn();
             Stock = new DataGridViewTextBoxColumn();
+            ControlaStock = new DataGridViewTextBoxColumn();
             btnAgregarCol = new DataGridViewButtonColumn();
             pnlCobro = new Panel();
             tlpCobro = new TableLayoutPanel();
@@ -61,6 +62,7 @@ namespace Sistema_simple_de_empanadas
             tlpPago = new TableLayoutPanel();
             cmbMetodoPago = new ComboBox();
             txtMontoRecibido = new TextBox();
+            lblHintEfectivo = new Label();
             lblDevuelta = new Label();
             btnCobrar = new Button();
             btnVaciarCarrito = new Button();
@@ -95,6 +97,7 @@ namespace Sistema_simple_de_empanadas
             CategoriaCatalogo = new DataGridViewTextBoxColumn();
             PrecioCatalogo = new DataGridViewTextBoxColumn();
             StockCatalogo = new DataGridViewTextBoxColumn();
+            ControlaCatalogo = new DataGridViewTextBoxColumn();
             pnlCategoriasGestion = new Panel();
             tlpCategoriasContenido = new TableLayoutPanel();
             label2 = new Label();
@@ -257,7 +260,6 @@ namespace Sistema_simple_de_empanadas
             lstFiltroCategorias.Size = new Size(140, 544);
             lstFiltroCategorias.TabIndex = 2;
             lstFiltroCategorias.SelectedIndexChanged += lstFiltroCategorias_SelectedIndexChanged;
-            lstFiltroCategorias.DoubleClick += lstFiltroCategorias_DoubleClick;
             // 
             // pnlProductos
             // 
@@ -363,7 +365,7 @@ namespace Sistema_simple_de_empanadas
             dgvProductos.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             dgvProductos.ColumnHeadersHeight = 36;
             dgvProductos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvProductos.Columns.AddRange(new DataGridViewColumn[] { Id, Nombre, Categoria, Precio, Stock, btnAgregarCol });
+            dgvProductos.Columns.AddRange(new DataGridViewColumn[] { Id, Nombre, Categoria, Precio, Stock, ControlaStock, btnAgregarCol });
             dgvProductos.Dock = DockStyle.Fill;
             dgvProductos.EnableHeadersVisualStyles = false;
             dgvProductos.GridColor = Color.FromArgb(229, 231, 235);
@@ -429,6 +431,16 @@ namespace Sistema_simple_de_empanadas
             Stock.MinimumWidth = 60;
             Stock.Name = "Stock";
             Stock.ReadOnly = true;
+            // 
+            // ControlaStock
+            // 
+            ControlaStock.DataPropertyName = "ControlaStock";
+            ControlaStock.FillWeight = 1F;
+            ControlaStock.HeaderText = "ControlaStock";
+            ControlaStock.MinimumWidth = 2;
+            ControlaStock.Name = "ControlaStock";
+            ControlaStock.ReadOnly = true;
+            ControlaStock.Visible = false;
             // 
             // btnAgregarCol
             // 
@@ -525,8 +537,8 @@ namespace Sistema_simple_de_empanadas
             dgvCarrito.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvCarrito.Size = new Size(384, 382);
             dgvCarrito.TabIndex = 1;
-            dgvCarrito.CellClick += dgvCarrito_CellClick;
             dgvCarrito.CellContentClick += dgvCarrito_CellContentClick;
+            dgvCarrito.CellContentDoubleClick += dgvCarrito_CellContentDoubleClick;
             // 
             // ProductoId
             // 
@@ -538,9 +550,9 @@ namespace Sistema_simple_de_empanadas
             // 
             // Producto
             // 
-            Producto.FillWeight = 40F;
+            Producto.FillWeight = 24F;
             Producto.HeaderText = "Producto";
-            Producto.MinimumWidth = 100;
+            Producto.MinimumWidth = 76;
             Producto.Name = "Producto";
             Producto.ReadOnly = true;
             // 
@@ -549,10 +561,10 @@ namespace Sistema_simple_de_empanadas
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleRight;
             dataGridViewCellStyle3.Format = "RD$ #,##0.00";
             PrecioCarrito.DefaultCellStyle = dataGridViewCellStyle3;
-            PrecioCarrito.FillWeight = 20F;
+            PrecioCarrito.FillWeight = 25F;
             PrecioCarrito.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             PrecioCarrito.HeaderText = "Precio";
-            PrecioCarrito.MinimumWidth = 74;
+            PrecioCarrito.MinimumWidth = 80;
             PrecioCarrito.Name = "Precio";
             PrecioCarrito.ReadOnly = true;
             // 
@@ -560,9 +572,9 @@ namespace Sistema_simple_de_empanadas
             // 
             dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleCenter;
             Cantidad.DefaultCellStyle = dataGridViewCellStyle4;
-            Cantidad.FillWeight = 14F;
+            Cantidad.FillWeight = 23F;
             Cantidad.HeaderText = "Cantidad";
-            Cantidad.MinimumWidth = 64;
+            Cantidad.MinimumWidth = 72;
             Cantidad.Name = "Cantidad";
             Cantidad.ReadOnly = true;
             // 
@@ -571,10 +583,10 @@ namespace Sistema_simple_de_empanadas
             dataGridViewCellStyle5.Alignment = DataGridViewContentAlignment.MiddleRight;
             dataGridViewCellStyle5.Format = "RD$ #,##0.00";
             Subtotal.DefaultCellStyle = dataGridViewCellStyle5;
-            Subtotal.FillWeight = 20F;
+            Subtotal.FillWeight = 25F;
             Subtotal.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             Subtotal.HeaderText = "Subtotal";
-            Subtotal.MinimumWidth = 74;
+            Subtotal.MinimumWidth = 80;
             Subtotal.Name = "Subtotal";
             Subtotal.ReadOnly = true;
             // 
@@ -624,11 +636,12 @@ namespace Sistema_simple_de_empanadas
             // 
             tlpPago.BackColor = Color.White;
             tlpPago.ColumnCount = 2;
-            tlpPago.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            tlpPago.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpPago.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
+            tlpPago.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
             tlpPago.Controls.Add(cmbMetodoPago, 0, 0);
             tlpPago.Controls.Add(txtMontoRecibido, 1, 0);
-            tlpPago.Controls.Add(lblDevuelta, 0, 1);
+            tlpPago.Controls.Add(lblHintEfectivo, 0, 1);
+            tlpPago.Controls.Add(lblDevuelta, 1, 1);
             tlpPago.Dock = DockStyle.Fill;
             tlpPago.Location = new Point(0, 478);
             tlpPago.Margin = new Padding(0, 6, 0, 6);
@@ -636,7 +649,6 @@ namespace Sistema_simple_de_empanadas
             tlpPago.RowCount = 2;
             tlpPago.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             tlpPago.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            tlpPago.SetColumnSpan(lblDevuelta, 2);
             tlpPago.Size = new Size(384, 54);
             tlpPago.TabIndex = 3;
             // 
@@ -650,10 +662,10 @@ namespace Sistema_simple_de_empanadas
             cmbMetodoPago.ForeColor = Color.FromArgb(15, 23, 42);
             cmbMetodoPago.Items.AddRange(new object[] { "Efectivo", "Transferencia", "Tarjeta" });
             cmbMetodoPago.Location = new Point(0, 0);
-            cmbMetodoPago.Margin = new Padding(0, 0, 4, 0);
+            cmbMetodoPago.Margin = new Padding(0, 0, 8, 0);
             cmbMetodoPago.Name = "cmbMetodoPago";
             cmbMetodoPago.SelectedIndex = 0;
-            cmbMetodoPago.Size = new Size(188, 25);
+            cmbMetodoPago.Size = new Size(146, 25);
             cmbMetodoPago.TabIndex = 0;
             cmbMetodoPago.SelectedIndexChanged += MetodoPago_SelectedIndexChanged;
             // 
@@ -664,13 +676,28 @@ namespace Sistema_simple_de_empanadas
             txtMontoRecibido.Dock = DockStyle.Fill;
             txtMontoRecibido.Font = new Font("Segoe UI", 9F);
             txtMontoRecibido.ForeColor = Color.FromArgb(15, 23, 42);
-            txtMontoRecibido.Location = new Point(192, 0);
-            txtMontoRecibido.Margin = new Padding(4, 0, 0, 0);
+            txtMontoRecibido.Location = new Point(162, 0);
+            txtMontoRecibido.Margin = new Padding(8, 0, 0, 0);
             txtMontoRecibido.Name = "txtMontoRecibido";
-            txtMontoRecibido.PlaceholderText = "Paga con (RD$)";
-            txtMontoRecibido.Size = new Size(188, 25);
+            txtMontoRecibido.PlaceholderText = "Paga con (opcional)";
+            txtMontoRecibido.Size = new Size(222, 25);
             txtMontoRecibido.TabIndex = 1;
             txtMontoRecibido.TextChanged += ActualizarDevuelta;
+            // 
+            // lblHintEfectivo
+            // 
+            lblHintEfectivo.AutoSize = false;
+            lblHintEfectivo.BackColor = Color.Transparent;
+            lblHintEfectivo.Dock = DockStyle.Fill;
+            lblHintEfectivo.Font = new Font("Segoe UI", 8F);
+            lblHintEfectivo.ForeColor = Color.FromArgb(100, 116, 139);
+            lblHintEfectivo.Location = new Point(0, 32);
+            lblHintEfectivo.Margin = new Padding(0);
+            lblHintEfectivo.Name = "lblHintEfectivo";
+            lblHintEfectivo.Size = new Size(152, 22);
+            lblHintEfectivo.TabIndex = 2;
+            lblHintEfectivo.Text = "Vacío = pago exacto";
+            lblHintEfectivo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lblDevuelta
             // 
@@ -679,11 +706,11 @@ namespace Sistema_simple_de_empanadas
             lblDevuelta.Dock = DockStyle.Fill;
             lblDevuelta.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblDevuelta.ForeColor = Color.FromArgb(71, 85, 105);
-            lblDevuelta.Location = new Point(0, 32);
-            lblDevuelta.Margin = new Padding(0);
+            lblDevuelta.Location = new Point(162, 32);
+            lblDevuelta.Margin = new Padding(8, 0, 0, 0);
             lblDevuelta.Name = "lblDevuelta";
-            lblDevuelta.Size = new Size(384, 22);
-            lblDevuelta.TabIndex = 2;
+            lblDevuelta.Size = new Size(222, 22);
+            lblDevuelta.TabIndex = 3;
             lblDevuelta.Text = "Devuelta: RD$ 0.00";
             lblDevuelta.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -1132,7 +1159,7 @@ namespace Sistema_simple_de_empanadas
             dgvCatalogo.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             dgvCatalogo.ColumnHeadersHeight = 36;
             dgvCatalogo.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvCatalogo.Columns.AddRange(new DataGridViewColumn[] { IdCatalogo, NombreCatalogo, CategoriaCatalogo, PrecioCatalogo, StockCatalogo });
+            dgvCatalogo.Columns.AddRange(new DataGridViewColumn[] { IdCatalogo, NombreCatalogo, CategoriaCatalogo, PrecioCatalogo, StockCatalogo, ControlaCatalogo });
             dgvCatalogo.Dock = DockStyle.Fill;
             dgvCatalogo.EnableHeadersVisualStyles = false;
             dgvCatalogo.GridColor = Color.FromArgb(229, 231, 235);
@@ -1197,6 +1224,16 @@ namespace Sistema_simple_de_empanadas
             StockCatalogo.MinimumWidth = 60;
             StockCatalogo.Name = "Stock";
             StockCatalogo.ReadOnly = true;
+            // 
+            // ControlaCatalogo
+            // 
+            ControlaCatalogo.DataPropertyName = "ControlaStock";
+            ControlaCatalogo.FillWeight = 1F;
+            ControlaCatalogo.HeaderText = "ControlaStock";
+            ControlaCatalogo.MinimumWidth = 2;
+            ControlaCatalogo.Name = "ControlaStock";
+            ControlaCatalogo.ReadOnly = true;
+            ControlaCatalogo.Visible = false;
             // 
             // pnlCategoriasGestion
             // 
@@ -1391,6 +1428,7 @@ namespace Sistema_simple_de_empanadas
         private DataGridViewTextBoxColumn Categoria;
         private DataGridViewTextBoxColumn Precio;
         private DataGridViewTextBoxColumn Stock;
+        private DataGridViewTextBoxColumn ControlaStock;
         private DataGridViewButtonColumn btnAgregarCol;
         private Panel pnlCobro;
         private TableLayoutPanel tlpCobro;
@@ -1407,6 +1445,7 @@ namespace Sistema_simple_de_empanadas
         private TableLayoutPanel tlpPago;
         private ComboBox cmbMetodoPago;
         private TextBox txtMontoRecibido;
+        private Label lblHintEfectivo;
         private Label lblDevuelta;
         private Button btnCobrar;
         private Button btnVaciarCarrito;
@@ -1440,6 +1479,7 @@ namespace Sistema_simple_de_empanadas
         private DataGridViewTextBoxColumn CategoriaCatalogo;
         private DataGridViewTextBoxColumn PrecioCatalogo;
         private DataGridViewTextBoxColumn StockCatalogo;
+        private DataGridViewTextBoxColumn ControlaCatalogo;
         private Panel pnlCategoriasGestion;
         private TableLayoutPanel tlpCategoriasContenido;
         private Label label2;

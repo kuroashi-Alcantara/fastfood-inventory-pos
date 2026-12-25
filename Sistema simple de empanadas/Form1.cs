@@ -12,6 +12,7 @@ namespace Sistema_simple_de_empanadas
         private const string ColCategoria = "Categoria";
         private const string ColPrecio = "Precio";
         private const string ColStock = "Stock";
+        private const string ColControlaStock = "ControlaStock";
         private const string ColCarritoProductoId = "ProductoId";
         private const string ColCarritoProducto = "Producto";
         private const string ColCarritoCantidad = "Cantidad";
@@ -21,6 +22,9 @@ namespace Sistema_simple_de_empanadas
         private const string MetodoEfectivo = "Efectivo";
 
         private int idProductoSeleccionado = 0;
+        private DateTime ultimoClicAgregar = DateTime.MinValue;
+        private DateTime ultimoClicQuitar = DateTime.MinValue;
+        private const int UmbralDobleClicMs = 400;
 
         public Form1()
         {
@@ -62,7 +66,8 @@ namespace Sistema_simple_de_empanadas
         private void btnTodos_Click(object sender, EventArgs e)
         {
             txtBuscar.Clear();
-            lstFiltroCategorias.SelectedIndex = 0;
+            lstFiltroCategorias.SelectedIndex = -1;
+            CargarProductos();
         }
 
         private void btnLimpiarBusqueda_Click(object sender, EventArgs e)
@@ -148,11 +153,15 @@ namespace Sistema_simple_de_empanadas
             if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvProductos.Rows.Count) return;
             if (dgvProductos.Columns[e.ColumnIndex].Name != ColBotonAgregar) return;
 
+            ultimoClicAgregar = DateTime.Now;
             AgregarProductoAlCarrito(dgvProductos.Rows[e.RowIndex]);
         }
 
         private static object? ValorCeldaPorPropiedad(DataGridViewRow fila, string propiedad)
         {
+            if (fila.DataBoundItem is DataRowView vista && vista.Row.Table.Columns.Contains(propiedad))
+                return vista.Row[propiedad];
+
             foreach (DataGridViewCell celda in fila.Cells)
             {
                 if (celda.OwningColumn?.DataPropertyName == propiedad) return celda.Value;
@@ -160,42 +169,76 @@ namespace Sistema_simple_de_empanadas
             return null;
         }
 
+        private static int ObtenerEntero(object? valor, string nombreCampo)
+        {
+            if (valor == null || valor == DBNull.Value)
+                throw new InvalidOperationException($"Falta el valor de '{nombreCampo}' en la fila seleccionada.");
+            if (valor is int entero) return entero;
+            if (valor is long largo) return Convert.ToInt32(largo, CultureInfo.InvariantCulture);
+            if (int.TryParse(Convert.ToString(valor, CultureInfo.InvariantCulture), out int parseado)) return parseado;
+            throw new InvalidOperationException($"El valor de '{nombreCampo}' no es válido.");
+        }
+
         private void AgregarProductoAlCarrito(DataGridViewRow filaProducto)
         {
-            object? valorId = ValorCeldaPorPropiedad(filaProducto, ColId);
-            object? valorNombre = ValorCeldaPorPropiedad(filaProducto, ColNombre);
-            object? valorPrecio = ValorCeldaPorPropiedad(filaProducto, ColPrecio);
-            if (valorNombre == null || valorPrecio == null) return;
-
-            string nombreSeleccionado = valorNombre.ToString() ?? string.Empty;
-            if (!TryConvertirDecimal(valorPrecio, out decimal precioUnitario)) return;
-
-            bool existe = false;
-            foreach (DataGridViewRow fila in dgvCarrito.Rows)
+            try
             {
-                if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null || fila.Cells[ColCarritoCantidad].Value == null) continue;
-                if (fila.Cells[ColCarritoProducto].Value.ToString() != nombreSeleccionado) continue;
+                object? valorId = ValorCeldaPorPropiedad(filaProducto, ColId);
+                object? valorNombre = ValorCeldaPorPropiedad(filaProducto, ColNombre);
+                object? valorPrecio = ValorCeldaPorPropiedad(filaProducto, ColPrecio);
+                object? valorStock = ValorCeldaPorPropiedad(filaProducto, ColStock);
+                object? valorControlaStock = ValorCeldaPorPropiedad(filaProducto, ColControlaStock);
 
-                int cantidadActual = Convert.ToInt32(fila.Cells[ColCarritoCantidad].Value, CultureInfo.InvariantCulture);
-                int nuevaCantidad = cantidadActual + 1;
-                fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
-                fila.Cells[ColPrecio].Value = precioUnitario;
-                fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
-                existe = true;
-                break;
+                if (valorNombre == null || valorNombre == DBNull.Value)
+                    throw new InvalidOperationException("La fila seleccionada no tiene nombre de producto.");
+                string nombreSeleccionado = Convert.ToString(valorNombre, CultureInfo.CurrentCulture) ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(nombreSeleccionado))
+                    throw new InvalidOperationException("La fila seleccionada no tiene nombre de producto.");
+
+                if (!TryConvertirDecimal(valorPrecio, out decimal precioUnitario))
+                    throw new InvalidOperationException($"El precio de '{nombreSeleccionado}' no es válido.");
+
+                int stock = ObtenerEntero(valorStock, ColStock);
+                int controlaStock = ObtenerEntero(valorControlaStock, ColControlaStock);
+                if (controlaStock != 0 && controlaStock != 1)
+                    throw new InvalidOperationException($"El valor de '{ColControlaStock}' no es válido.");
+                if (stock < 0)
+                    throw new InvalidOperationException($"El valor de '{ColStock}' no es válido.");
+
+                int idProducto = ObtenerEntero(valorId, ColId);
+
+                bool existe = false;
+                foreach (DataGridViewRow fila in dgvCarrito.Rows)
+                {
+                    if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null || fila.Cells[ColCarritoCantidad].Value == null) continue;
+                    if (!string.Equals(Convert.ToString(fila.Cells[ColCarritoProducto].Value, CultureInfo.CurrentCulture), nombreSeleccionado, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    int cantidadActual = Convert.ToInt32(fila.Cells[ColCarritoCantidad].Value, CultureInfo.InvariantCulture);
+                    int nuevaCantidad = cantidadActual + 1;
+                    fila.Cells[ColCarritoProductoId].Value = idProducto;
+                    fila.Cells[ColPrecio].Value = precioUnitario;
+                    fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
+                    fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
+                    existe = true;
+                    break;
+                }
+
+                if (!existe)
+                {
+                    int indice = dgvCarrito.Rows.Add();
+                    DataGridViewRow nuevaFila = dgvCarrito.Rows[indice];
+                    nuevaFila.Cells[ColCarritoProductoId].Value = idProducto;
+                    nuevaFila.Cells[ColCarritoProducto].Value = nombreSeleccionado;
+                    nuevaFila.Cells[ColPrecio].Value = precioUnitario;
+                    nuevaFila.Cells[ColCarritoCantidad].Value = 1;
+                    nuevaFila.Cells[ColCarritoSubtotal].Value = precioUnitario;
+                }
+                ActualizarTotal();
             }
-
-            if (!existe)
+            catch (Exception ex)
             {
-                int indice = dgvCarrito.Rows.Add();
-                DataGridViewRow nuevaFila = dgvCarrito.Rows[indice];
-                nuevaFila.Cells[ColCarritoProductoId].Value = valorId ?? DBNull.Value;
-                nuevaFila.Cells[ColCarritoProducto].Value = nombreSeleccionado;
-                nuevaFila.Cells[ColPrecio].Value = precioUnitario;
-                nuevaFila.Cells[ColCarritoCantidad].Value = 1;
-                nuevaFila.Cells[ColCarritoSubtotal].Value = precioUnitario;
+                MessageBox.Show($"No se pudo agregar el producto al carrito.\n\nDetalle: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            ActualizarTotal();
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -244,7 +287,14 @@ namespace Sistema_simple_de_empanadas
             Conexion objetoConexion = new Conexion();
             try
             {
-                var faltantes = ConsultarStockInsuficiente(objetoConexion, cantidades);
+                var estadoProductos = ConsultarEstadoStock(objetoConexion, cantidades);
+                var faltantes = new List<string>();
+                foreach (var producto in cantidades)
+                {
+                    if (!estadoProductos.TryGetValue(producto.Key, out var estado) || !estado.ControlaStock) continue;
+                    if (estado.Stock < producto.Value.Cantidad)
+                        faltantes.Add($"{producto.Value.Nombre} (Stock: {estado.Stock}, solicitado: {producto.Value.Cantidad})");
+                }
                 if (faltantes.Count > 0)
                 {
                     string lista = string.Join("\n• ", faltantes);
@@ -294,9 +344,10 @@ namespace Sistema_simple_de_empanadas
                                 }
                             }
 
-                            string sqlStock = "UPDATE Productos SET Stock = CASE WHEN Stock - @cant < 0 THEN 0 ELSE Stock - @cant END WHERE Id = @id";
+                            string sqlStock = "UPDATE Productos SET Stock = CASE WHEN Stock - @cant < 0 THEN 0 ELSE Stock - @cant END WHERE Id = @id AND ControlaStock = 1";
                             foreach (var producto in cantidades)
                             {
+                                if (!estadoProductos.TryGetValue(producto.Key, out var estado) || !estado.ControlaStock) continue;
                                 using (var cmdStock = new SqliteCommand(sqlStock, con, transaction))
                                 {
                                     cmdStock.Parameters.AddWithValue("@cant", producto.Value.Cantidad);
@@ -363,28 +414,29 @@ namespace Sistema_simple_de_empanadas
             return true;
         }
 
-        private static List<string> ConsultarStockInsuficiente(Conexion conexion, Dictionary<int, (string Nombre, int Cantidad)> cantidades)
+        private static Dictionary<int, (int Stock, bool ControlaStock)> ConsultarEstadoStock(Conexion conexion, Dictionary<int, (string Nombre, int Cantidad)> cantidades)
         {
-            var faltantes = new List<string>();
+            var estados = new Dictionary<int, (int Stock, bool ControlaStock)>();
             using (var con = conexion.ObtenerConexion())
             {
                 con.Open();
-                foreach (var producto in cantidades)
+                foreach (int id in cantidades.Keys)
                 {
-                    int stock;
-                    using (var cmd = new SqliteCommand("SELECT Stock FROM Productos WHERE Id = @id", con))
+                    using (var cmd = new SqliteCommand("SELECT Stock, ControlaStock FROM Productos WHERE Id = @id", con))
                     {
-                        cmd.Parameters.AddWithValue("@id", producto.Key);
-                        object? resultado = cmd.ExecuteScalar();
-                        stock = resultado == null || resultado == DBNull.Value
-                            ? 0
-                            : Convert.ToInt32(resultado, CultureInfo.InvariantCulture);
+                        cmd.Parameters.AddWithValue("@id", id);
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            if (!reader.Read()) continue;
+                            int stock = reader["Stock"] == DBNull.Value ? 0 : Convert.ToInt32(reader["Stock"], CultureInfo.InvariantCulture);
+                            bool controlaStock = reader["ControlaStock"] != DBNull.Value
+                                && Convert.ToInt32(reader["ControlaStock"], CultureInfo.InvariantCulture) == 1;
+                            estados[id] = (stock, controlaStock);
+                        }
                     }
-                    if (stock < producto.Value.Cantidad)
-                        faltantes.Add($"{producto.Value.Nombre} (Stock: {stock}, solicitado: {producto.Value.Cantidad})");
                 }
             }
-            return faltantes;
+            return estados;
         }
 
         private void AplicarFiltroBusqueda()
@@ -436,28 +488,45 @@ namespace Sistema_simple_de_empanadas
 
         private void dgvCarrito_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || dgvCarrito.Columns[e.ColumnIndex].Name != ColBotonQuitar) return;
+            ultimoClicQuitar = DateTime.Now;
+            QuitarUnidadDelCarrito(e);
         }
 
-        private void dgvCarrito_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void dgvCarrito_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if ((DateTime.Now - ultimoClicQuitar).TotalMilliseconds <= UmbralDobleClicMs) return;
+            QuitarUnidadDelCarrito(e);
+        }
+
+        private void QuitarUnidadDelCarrito(DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvCarrito.Rows.Count) return;
             if (dgvCarrito.Columns[e.ColumnIndex].Name != ColBotonQuitar) return;
 
-            var fila = dgvCarrito.Rows[e.RowIndex];
-            if (!TryObtenerFilaCarrito(fila, out decimal precioUnitario, out int cantidadActual, out _)) return;
-
-            if (cantidadActual > 1)
+            try
             {
-                int nuevaCantidad = cantidadActual - 1;
-                fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
-                fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
-            }
-            else
-            {
-                dgvCarrito.Rows.RemoveAt(e.RowIndex);
-            }
+                DataGridViewRow fila = dgvCarrito.Rows[e.RowIndex];
+                if (!TryObtenerFilaCarrito(fila, out decimal precioUnitario, out int cantidadActual, out _))
+                    throw new InvalidOperationException("No se pudo leer la cantidad o el precio del producto en el carrito.");
 
-            ActualizarTotal();
+                if (cantidadActual > 1)
+                {
+                    int nuevaCantidad = cantidadActual - 1;
+                    fila.Cells[ColCarritoCantidad].Value = nuevaCantidad;
+                    fila.Cells[ColCarritoSubtotal].Value = precioUnitario * nuevaCantidad;
+                }
+                else
+                {
+                    dgvCarrito.Rows.RemoveAt(e.RowIndex);
+                }
+
+                ActualizarTotal();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo quitar el producto del carrito.\n\nDetalle: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnAgregarCategoria_Click(object sender, EventArgs e)
@@ -474,9 +543,13 @@ namespace Sistema_simple_de_empanadas
 
         private void lstFiltroCategorias_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (lstFiltroCategorias.SelectedItem == null) return;
+            if (lstFiltroCategorias.SelectedItem == null)
+            {
+                CargarProductos();
+                return;
+            }
             string categoriaSeleccionada = lstFiltroCategorias.SelectedItem.ToString() ?? string.Empty;
-            if (categoriaSeleccionada == "TODOS") CargarProductos();
+            if (string.IsNullOrWhiteSpace(categoriaSeleccionada)) CargarProductos();
             else FiltrarPorCategoria(categoriaSeleccionada);
         }
 
@@ -551,7 +624,7 @@ namespace Sistema_simple_de_empanadas
                 using (var con = obj.ObtenerConexion())
                 {
                     con.Open();
-                    string sql = "SELECT Id, Nombre, Precio, Categoria, Stock FROM Productos WHERE Activo = 1";
+                    string sql = "SELECT Id, Nombre, Precio, Categoria, Stock, ControlaStock FROM Productos WHERE Activo = 1";
                     if (!string.IsNullOrWhiteSpace(categoria)) sql += " AND Categoria = @cat";
                     sql += " ORDER BY Nombre ASC";
 
@@ -566,7 +639,7 @@ namespace Sistema_simple_de_empanadas
                         }
                     }
 
-                    string sqlCatalogo = "SELECT Id, Nombre, Precio, Categoria, Stock FROM Productos WHERE Activo = 1 ORDER BY Nombre ASC";
+                    string sqlCatalogo = "SELECT Id, Nombre, Precio, Categoria, Stock, ControlaStock FROM Productos WHERE Activo = 1 ORDER BY Nombre ASC";
                     using (var cmdCatalogo = new SqliteCommand(sqlCatalogo, con))
                     using (var readerCatalogo = cmdCatalogo.ExecuteReader())
                     {
@@ -599,16 +672,17 @@ namespace Sistema_simple_de_empanadas
                 ColumnaTexto(ColCategoria, "Categoría", 26F, 108),
                 ColumnaTexto(ColPrecio, "Precio", 22F, 96, moneda: true, derecha: true),
                 ColumnaTexto(ColStock, "Stock", 10F, 60, centrado: true),
+                ColumnaTexto(ColControlaStock, "ControlaStock", 1F, 2),
                 ColumnaBoton(ColBotonAgregar, "Acción", "Vender", 92));
 
             dgvCarrito.AutoGenerateColumns = false;
             dgvCarrito.Columns.Clear();
             dgvCarrito.Columns.AddRange(
                 ColumnaTexto(ColCarritoProductoId, "ProductoId", 1F),
-                ColumnaTexto(ColCarritoProducto, "Producto", 40F, 100),
-                ColumnaTexto(ColPrecio, "Precio", 20F, 74, moneda: true, derecha: true),
-                ColumnaTexto(ColCarritoCantidad, "Cantidad", 14F, 64),
-                ColumnaTexto(ColCarritoSubtotal, "Subtotal", 20F, 74, moneda: true, derecha: true),
+                ColumnaTexto(ColCarritoProducto, "Producto", 24F, 76),
+                ColumnaTexto(ColPrecio, "Precio", 25F, 80, moneda: true, derecha: true),
+                ColumnaTexto(ColCarritoCantidad, "Cantidad", 23F, 72, centrado: true),
+                ColumnaTexto(ColCarritoSubtotal, "Subtotal", 25F, 80, moneda: true, derecha: true),
                 ColumnaBoton(ColBotonQuitar, "Quitar", "−", 58));
 
             dgvCatalogo.AutoGenerateColumns = false;
@@ -618,9 +692,12 @@ namespace Sistema_simple_de_empanadas
                 ColumnaTexto(ColNombre, "Nombre", 40F, 150),
                 ColumnaTexto(ColCategoria, "Categoría", 24F, 110),
                 ColumnaTexto(ColPrecio, "Precio", 18F, 100, moneda: true, derecha: true),
-                ColumnaTexto(ColStock, "Stock", 10F, 60, centrado: true));
+                ColumnaTexto(ColStock, "Stock", 10F, 60, centrado: true),
+                ColumnaTexto(ColControlaStock, "ControlaStock", 1F, 2));
 
             dgvCarrito.Columns[ColCarritoProductoId].Visible = false;
+            dgvProductos.Columns[ColControlaStock].Visible = false;
+            dgvCatalogo.Columns[ColControlaStock].Visible = false;
 
             EstilosUI.AplicarGrid(dgvProductos);
             EstilosUI.AplicarGrid(dgvCarrito);
@@ -683,6 +760,7 @@ namespace Sistema_simple_de_empanadas
                 switch (columna.DataPropertyName)
                 {
                     case ColId:
+                    case ColControlaStock:
                         columna.Visible = false;
                         break;
                     case ColStock:
@@ -729,6 +807,7 @@ namespace Sistema_simple_de_empanadas
 
         private void ActualizarDevuelta()
         {
+            lblHintEfectivo.Visible = cmbMetodoPago.Text.Trim() == MetodoEfectivo;
             if (cmbMetodoPago.Text.Trim() != MetodoEfectivo)
             {
                 lblDevuelta.Text = "Devuelta: RD$ 0.00";
@@ -787,7 +866,6 @@ namespace Sistema_simple_de_empanadas
                         lstFiltroCategorias.Items.Clear();
                         lstCategorias.Items.Clear();
                         cmbCategoriasRegistro.Items.Clear();
-                        lstFiltroCategorias.Items.Add("TODOS");
 
                         while (reader.Read())
                         {
@@ -830,7 +908,15 @@ namespace Sistema_simple_de_empanadas
         private void dgvProductos_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex >= dgvProductos.Rows.Count) return;
-            if (dgvProductos.Columns[e.ColumnIndex].Name == ColBotonAgregar) return;
+            if (dgvProductos.Columns[e.ColumnIndex].Name == ColBotonAgregar)
+            {
+                if ((DateTime.Now - ultimoClicAgregar).TotalMilliseconds > UmbralDobleClicMs)
+                {
+                    ultimoClicAgregar = DateTime.Now;
+                    AgregarProductoAlCarrito(dgvProductos.Rows[e.RowIndex]);
+                }
+                return;
+            }
 
             tabControl1.SelectedTab = tabInventario;
             AbrirProductoParaEdicion(dgvProductos.Rows[e.RowIndex]);
@@ -880,11 +966,6 @@ namespace Sistema_simple_de_empanadas
             }
         }
 
-        private void lstFiltroCategorias_DoubleClick(object sender, EventArgs e)
-        {
-            DarDeBajaCategoria(lstFiltroCategorias.SelectedItem?.ToString());
-        }
-
         private void lstCategorias_DoubleClick(object sender, EventArgs e)
         {
             DarDeBajaCategoria(lstCategorias.SelectedItem?.ToString());
@@ -893,12 +974,6 @@ namespace Sistema_simple_de_empanadas
         private void DarDeBajaCategoria(string? categoriaSeleccionada)
         {
             if (string.IsNullOrWhiteSpace(categoriaSeleccionada)) return;
-
-            if (categoriaSeleccionada.Equals("TODOS", StringComparison.OrdinalIgnoreCase))
-            {
-                MessageBox.Show("La opción 'TODOS' es del sistema y no se puede dar de baja.", "Acción no permitida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
 
             DialogResult respuesta = MessageBox.Show($"¿Seguro que deseas dar de baja la categoría '{categoriaSeleccionada}'?\n\nNo se borrará del historial, pero ya no podrás asignarla a nuevos productos.", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (respuesta != DialogResult.Yes) return;
@@ -994,9 +1069,11 @@ namespace Sistema_simple_de_empanadas
             cantidad = 0;
             subtotal = 0;
 
-            if (fila.IsNewRow || fila.Cells[ColCarritoProducto].Value == null) return false;
-            if (!TryConvertirDecimal(fila.Cells[ColPrecio].Value, out precioUnitario)) return false;
-            if (!int.TryParse(Convert.ToString(fila.Cells[ColCarritoCantidad].Value, CultureInfo.InvariantCulture), out cantidad) || cantidad <= 0) return false;
+            if (fila.IsNewRow) return false;
+            object? valorProducto = ValorCeldaPorPropiedad(fila, ColCarritoProducto);
+            if (valorProducto == null || valorProducto == DBNull.Value) return false;
+            if (!TryConvertirDecimal(ValorCeldaPorPropiedad(fila, ColPrecio), out precioUnitario)) return false;
+            if (!int.TryParse(Convert.ToString(ValorCeldaPorPropiedad(fila, ColCarritoCantidad), CultureInfo.InvariantCulture), out cantidad) || cantidad <= 0) return false;
 
             subtotal = precioUnitario * cantidad;
             return true;
